@@ -161,14 +161,14 @@ void main() {
     final router = await mount(tester, '/more');
     await tester.tap(find.text('Categories'));
     await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/categories');
+    expect(router.state.uri.path, '/categories');
     expect(find.textContaining('No categories yet'), findsOneWidget);
     expect(find.text('Add category'), findsOneWidget);
     router.go('/more');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Accounts'));
     await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/accounts');
+    expect(router.state.uri.path, '/accounts');
     await finish(tester);
   });
 
@@ -186,10 +186,7 @@ void main() {
       expect(find.textContaining('System'), findsOneWidget);
       await tester.tap(find.text('Room Expense'));
       await tester.pumpAndSettle();
-      expect(
-        router.routeInformationProvider.value.uri.path,
-        '/categories/$system',
-      );
+      expect(router.state.uri.path, '/categories/$system');
       expect(find.text('Standard room'), findsOneWidget);
       expect(find.byKey(const Key('edit-category')), findsNothing);
       expect(find.byKey(const Key('archive-category')), findsNothing);
@@ -233,10 +230,7 @@ void main() {
     final rows = await database.select(database.categories).get();
     expect(rows, hasLength(1));
     expect(rows.single.name, 'Travel');
-    expect(
-      router.routeInformationProvider.value.uri.path,
-      '/categories/${rows.single.id}',
-    );
+    expect(router.state.uri.path, '/categories/${rows.single.id}');
     final commands = await database.select(database.outboxCommands).get();
     expect(commands.single.commandType, 'create_category');
     expect(commands.single.status, 'pending');
@@ -249,10 +243,7 @@ void main() {
     final router = await mount(tester, '/categories/$id');
     await tester.tap(find.text('Edit category'));
     await tester.pumpAndSettle();
-    expect(
-      router.routeInformationProvider.value.uri.path,
-      '/categories/$id/edit',
-    );
+    expect(router.state.uri.path, '/categories/$id/edit');
     expect(find.byKey(const Key('category-type')), findsOneWidget);
     await tester.enterText(
       find.byKey(const Key('category-name')),
@@ -316,10 +307,7 @@ void main() {
     expect(find.text('Other'), findsNothing);
     await tester.tap(find.byKey(const Key('add-subcategory')));
     await tester.pumpAndSettle();
-    expect(
-      router.routeInformationProvider.value.uri.path,
-      '/categories/$parent/subcategories/add',
-    );
+    expect(router.state.uri.path, '/categories/$parent/subcategories/add');
     await tester.enterText(
       find.byKey(const Key('subcategory-name')),
       '  Bakery  ',

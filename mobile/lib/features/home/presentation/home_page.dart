@@ -64,6 +64,14 @@ class _HomePageState extends ConsumerState<HomePage> {
             _refresh(repository, userId);
           }
         });
+        ref.listen(homeAccountProjectionChangesProvider(userId), (
+          previous,
+          next,
+        ) {
+          if (previous?.hasValue == true && next.hasValue && mounted) {
+            _refresh(repository, userId);
+          }
+        });
         final key = '$userId:${_month.year}-${_month.month}';
         if (_loadKey != key) {
           _loadKey = key;

@@ -134,7 +134,8 @@ void main() {
     final syncState = await database.syncStateForUser(userA);
     expect(syncState, isNotNull);
     expect(syncState!.dataGeneration, 5);
-    expect(pullTransport.profileFetchCount, 1);
+    // Bootstrap reads the profile, then verifies ownership/generation before commit.
+    expect(pullTransport.profileFetchCount, 2);
   });
 
   test('cached valid generation survives restart as designed', () async {

@@ -55,6 +55,30 @@ final homeAccountChangesProvider = StreamProvider.family<List<Account>, String>(
   },
 );
 
+final homeAccountProjectionChangesProvider = StreamProvider.family<int, String>(
+  (ref, userId) {
+    final database = ref.watch(homeRepositoryProvider).database;
+    var revision = 0;
+    return (database.select(database.outboxCommands)..where(
+          (row) =>
+              row.userId.equals(userId) &
+              row.commandType.isIn(const [
+                'create_income',
+                'create_expense',
+                'create_transfer',
+                'update_transaction',
+                'delete_transaction',
+                'create_karobar_transaction',
+                'create_goal_contribution',
+                'update_goal_contribution',
+                'delete_goal_contribution',
+              ]),
+        ))
+        .watch()
+        .map((_) => ++revision);
+  },
+);
+
 class HomeSnapshot {
   const HomeSnapshot({
     required this.balance,

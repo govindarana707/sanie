@@ -193,14 +193,14 @@ void main() {
     expect(find.text('Transfer'), findsOneWidget);
     await tester.tap(find.byKey(const Key('add-Income')));
     await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/add/income');
+    expect(router.state.uri.path, '/add/income');
     router.go('/');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-Expense')));
     await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/add/expense');
+    expect(router.state.uri.path, '/add/expense');
     await finish(tester);
   });
 
@@ -284,10 +284,10 @@ void main() {
     await tester.tap(find.text('Save Income'));
     await tester.tap(find.text('Save Income'), warnIfMissed: false);
     await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/');
+    expect(router.state.uri.path, '/');
     expect(await database.select(database.outboxCommands).get(), hasLength(1));
     expect(find.text('Payday'), findsOneWidget);
-    expect(find.textContaining('112.50'), findsWidgets);
+    expect(find.textContaining('Rs 113'), findsWidgets);
     await finish(tester);
   });
 
@@ -324,7 +324,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Replace payment account'));
     await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/add/expense');
+    expect(router.state.uri.path, '/add/expense');
     expect(find.text('Dinner'), findsOneWidget);
     expect(find.text('15.0'), findsOneWidget);
     expect(find.textContaining('Select account'), findsOneWidget);
@@ -338,7 +338,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save Expense'));
     await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/');
+    expect(router.state.uri.path, '/');
     expect((await database.outboxCommandById(id))!.lastErrorCode, 'REPLACED');
     expect(find.textContaining('Expense could not sync'), findsNothing);
     await finish(tester);

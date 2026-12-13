@@ -193,7 +193,7 @@ void main() {
       expect(find.text('Expense'), findsOneWidget);
       await tester.tap(find.byKey(const Key('add-Transfer')));
       await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path, '/add/transfer');
+      expect(router.state.uri.path, '/add/transfer');
       expect(find.byKey(const Key('transfer-amount')), findsOneWidget);
       expect(find.byKey(const Key('transfer-fee')), findsOneWidget);
       await finish(tester);
@@ -206,7 +206,7 @@ void main() {
     expect(find.textContaining('two active NPR accounts'), findsOneWidget);
     await tester.tap(find.text('View accounts'));
     await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/accounts');
+    expect(router.state.uri.path, '/accounts');
     await finish(tester);
   });
 
@@ -246,7 +246,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('transfer-amount')), '20');
     await tester.enterText(find.byKey(const Key('transfer-fee')), '2.50');
     await tester.pumpAndSettle();
-    expect(find.text('Total deducted: NPR 22.50'), findsOneWidget);
+    expect(find.text('Total deducted: Rs 23'), findsOneWidget);
     expect(find.byKey(const Key('transfer-fee-category')), findsOneWidget);
     await finish(tester);
   });
@@ -346,8 +346,8 @@ void main() {
       description: 'Move',
     );
     await mount(tester, '/accounts');
-    expect(find.text('NPR 70.00'), findsOneWidget);
-    expect(find.text('NPR 55.00'), findsOneWidget);
+    expect(find.text('Rs 70'), findsOneWidget);
+    expect(find.text('Rs 55'), findsOneWidget);
     await finish(tester);
   });
 
@@ -408,7 +408,7 @@ void main() {
       await tester.tap(find.text('Save transfer'));
       await tester.tap(find.text('Save transfer'), warnIfMissed: false);
       await tester.pumpAndSettle();
-      expect(router.routeInformationProvider.value.uri.path, '/');
+      expect(router.state.uri.path, '/');
       expect(
         await database.select(database.outboxCommands).get(),
         hasLength(1),
@@ -451,7 +451,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Change source account'));
     await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/add/transfer');
+    expect(router.state.uri.path, '/add/transfer');
     expect(find.text('Move rent'), findsOneWidget);
     expect(find.text('20.0'), findsOneWidget);
     expect(find.textContaining('Select source account'), findsOneWidget);
@@ -461,7 +461,7 @@ void main() {
       'Savings',
     );
     await tapSave(tester);
-    expect(router.routeInformationProvider.value.uri.path, '/');
+    expect(router.state.uri.path, '/');
     expect((await database.outboxCommandById(id))!.lastErrorCode, 'REPLACED');
     expect(find.textContaining('Transfer could not sync'), findsNothing);
     await finish(tester);

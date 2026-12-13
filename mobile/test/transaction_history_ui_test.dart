@@ -205,8 +205,8 @@ void main() {
       expect(find.text('Transaction details'), findsOneWidget);
       expect(find.text('Salary'), findsWidgets);
       expect(find.text('Recorded'), findsOneWidget);
-      expect(find.text('NPR 125.50'), findsOneWidget);
-      await tester.tap(find.text('Transactions').first);
+      expect(find.text('+ Rs 125.50'), findsOneWidget);
+      await tester.tap(find.text('Transactions').last);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('history-row-new')), findsOneWidget);
       await finish(tester);
@@ -296,12 +296,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
+      expect(find.text('Transaction details'), findsOneWidget);
+      await tester.tap(find.text('Transactions').last);
+      await tester.pumpAndSettle();
       expect(find.byKey(Key('history-row-$id')), findsOneWidget);
       expect((await database.transactionById(id))?.amount, 150.25);
       expect((await database.accountById('cash'))?.balance, beforeBalance);
       await tester.tap(find.byKey(Key('history-row-$id')));
       await tester.pumpAndSettle();
-      expect(find.text('NPR 150.25'), findsOneWidget);
+      expect(find.text('${type == 'income' ? '+' : '-'} Rs 150.25'), findsOneWidget);
       expect(find.text('Edited note'), findsOneWidget);
       expect(find.text('Pending sync'), findsOneWidget);
       expect(find.byKey(const Key('transaction-edit-action')), findsNothing);

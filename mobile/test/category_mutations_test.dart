@@ -315,10 +315,42 @@ void main() {
   );
 
   test('version two cache preserves rows when system ownership becomes nullable', () async {
+    // A v2 installation has the full baseline schema, not just subcategories.
+    // Keep later tables/columns absent so every subsequent upgrade still runs.
+    final schema = await db
+        .customSelect(
+          "SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+        )
+        .get();
+    final baseline = schema
+        .where(
+          (row) => !const {
+            'subcategories',
+            'tasks',
+            'notifications',
+            'sync_feed_events',
+            'sync_recovery_archive',
+          }.contains(row.read<String>('name')),
+        )
+        .map((row) {
+          var sql = row.read<String>('sql');
+          if (row.read<String>('name') == 'sync_states') {
+            sql =
+                'CREATE TABLE sync_states (user_id TEXT NOT NULL PRIMARY KEY, '
+                'last_cursor INTEGER NOT NULL DEFAULT 0, '
+                'data_generation INTEGER NOT NULL DEFAULT 1, '
+                'last_successful_sync_at INTEGER)';
+          }
+          return sql;
+        })
+        .toList();
     await db.close();
     db = AppDatabase.forTesting(
       NativeDatabase.memory(
         setup: (sqlite) {
+          for (final statement in baseline) {
+            sqlite.execute(statement);
+          }
           sqlite.execute('PRAGMA user_version = 2;');
           sqlite.execute('''
         CREATE TABLE subcategories (
