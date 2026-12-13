@@ -1,3 +1,4 @@
+import '../../../app/branding/sanie_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -67,6 +68,11 @@ class _LoginPageState extends State<LoginPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: SanieLogo(size: 80),
+                      ),
+                      const SizedBox(height: 16),
                       Text(
                         'SanIE',
                         style: Theme.of(context).textTheme.headlineMedium,

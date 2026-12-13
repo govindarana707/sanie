@@ -1,3 +1,4 @@
+import '../../../app/branding/sanie_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -254,11 +255,7 @@ class _Header extends StatelessWidget {
     final palette = Theme.of(context).extension<SaniePalette>()!;
     return Row(
       children: [
-        const SizedBox(
-          width: 38,
-          height: 48,
-          child: CustomPaint(painter: _LeafLogo()),
-        ),
+        const SanieLogo(size: 44),
         const SizedBox(width: SanieSpace.sm),
         Expanded(
           child: Column(
@@ -324,51 +321,6 @@ class _Header extends StatelessWidget {
 void _notReady(BuildContext context, String feature) =>
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text('$feature is coming soon.')));
-
-class _LeafLogo extends CustomPainter {
-  const _LeafLogo();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final stem = Paint()
-      ..color = const Color(0xFF086B4A)
-      ..strokeWidth = 2.5
-      ..style = PaintingStyle.stroke;
-    canvas.drawLine(
-      Offset(size.width * .52, size.height * .96),
-      Offset(size.width * .52, size.height * .25),
-      stem,
-    );
-    void leaf(List<Offset> p, Color color) {
-      final path = Path()
-        ..moveTo(p[0].dx, p[0].dy)
-        ..quadraticBezierTo(p[1].dx, p[1].dy, p[2].dx, p[2].dy)
-        ..quadraticBezierTo(p[3].dx, p[3].dy, p[0].dx, p[0].dy);
-      canvas.drawPath(path, Paint()..color = color);
-    }
-
-    leaf([
-      Offset(size.width * .52, size.height * .5),
-      Offset(size.width * .03, size.height * .29),
-      Offset(size.width * .5, size.height * .08),
-      Offset(size.width * .8, size.height * .28),
-    ], const Color(0xFF37D68A));
-    leaf([
-      Offset(size.width * .5, size.height * .78),
-      Offset(size.width * .03, size.height * .49),
-      Offset(size.width * .05, size.height * .83),
-      Offset(size.width * .25, size.height * .9),
-    ], const Color(0xFF08764B));
-    leaf([
-      Offset(size.width * .53, size.height * .74),
-      Offset(size.width * .84, size.height * .38),
-      Offset(size.width * .96, size.height * .51),
-      Offset(size.width * .91, size.height * .78),
-    ], const Color(0xFF1CBD75));
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
 
 class _Greeting extends StatelessWidget {
   const _Greeting({

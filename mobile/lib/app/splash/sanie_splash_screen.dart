@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../branding/sanie_logo.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -34,9 +36,7 @@ class SanieSplashScreen extends StatelessWidget {
                         const Spacer(flex: 7),
                         SizedBox.square(
                           dimension: compact ? logoSize * 0.82 : logoSize,
-                          child: const CustomPaint(
-                            painter: _SanieMarkPainter(),
-                          ),
+                          child: SanieLogo(size: logoSize),
                         ),
                         SizedBox(height: compact ? 8 : 14),
                         ShaderMask(
@@ -124,64 +124,6 @@ class SanieSplashScreen extends StatelessWidget {
       ),
     );
   }
-}
-
-class _SanieMarkPainter extends CustomPainter {
-  const _SanieMarkPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = size.width / 152;
-    canvas.scale(scale, scale);
-
-    final barPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xFF18B76F), Color(0xFF006143)],
-      ).createShader(const Rect.fromLTWH(26, 24, 100, 104));
-
-    for (final bar in const [
-      Rect.fromLTWH(35, 61, 27, 55),
-      Rect.fromLTWH(66, 41, 27, 76),
-      Rect.fromLTWH(97, 17, 27, 90),
-    ]) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(bar, const Radius.circular(5)),
-        barPaint,
-      );
-    }
-
-    final leaf = Path()
-      ..moveTo(12, 87)
-      ..cubicTo(28, 108, 57, 122, 82, 113)
-      ..cubicTo(107, 104, 126, 86, 136, 55)
-      ..cubicTo(140, 89, 126, 119, 99, 132)
-      ..cubicTo(68, 147, 30, 130, 12, 87)
-      ..close();
-    final leafPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        colors: [Color(0xFF0DBD6D), Color(0xFF004938)],
-      ).createShader(const Rect.fromLTWH(10, 54, 130, 92));
-    canvas.drawPath(leaf, leafPaint);
-
-    final vein = Path()
-      ..moveTo(62, 126)
-      ..cubicTo(82, 111, 103, 96, 121, 76);
-    canvas.drawPath(
-      vein,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.94)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _SanieMarkPainter oldDelegate) => false;
 }
 
 class _SanieLandscapePainter extends CustomPainter {
