@@ -553,12 +553,23 @@ final class BudgetExcel
         if (!uuid($user) || ($_SESSION['auth']['id'] ?? null) !== $user || !is_string($_SESSION['auth']['access'] ?? null)) {
             throw new Failure(401);
         }
-        $result = $transport->budgetRpc('bulk_allocate_monthly_budgets', [
-            'p_month' => $validated['month'],
-            'p_items' => $validated['items'],
-            'p_request' => $validated['request_id'],
-            'p_generation' => $validated['data_generation'],
-        ], $_SESSION['auth']['access']);
+        try {
+            $result = $transport->budgetRpc('bulk_allocate_monthly_budgets', [
+                'p_month' => $validated['month'],
+                'p_items' => $validated['items'],
+                'p_request' => $validated['request_id'],
+                'p_generation' => $validated['data_generation'],
+            ], $_SESSION['auth']['access']);
+        } catch (Failure $e) {
+            if ($e->reason === 'VALIDATION_ERROR') {
+                foreach ($validated['items'] as $item) {
+                    if (bccomp((string)$item['amount'], '0', 2) === 0) {
+                        throw new Failure(409, 'ZERO_BUDGET_MIGRATION_REQUIRED');
+                    }
+                }
+            }
+            throw $e;
+        }
 
         if (!is_array($result)
             || ($result['month'] ?? null) !== $validated['month']

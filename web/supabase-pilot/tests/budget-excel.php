@@ -159,4 +159,32 @@ $res = BudgetExcel::commitImport($transport, $user, BudgetExcel::validateImportI
 ]));
 $ok($res['created_count'] === 1 && $res['updated_count'] === 1 && $transport->calls[0][0] === 'bulk_allocate_monthly_budgets', 'Import calls bulk_allocate_monthly_budgets RPC');
 
+// 6. Mixed batch of zero + positive allocations
+$mixedValidated = BudgetExcel::validateImportInput([
+    'month' => '2027-01',
+    'data_generation' => 3,
+    'request_id' => '66666666-6666-4666-8666-666666666666',
+    'items' => [
+        ['action' => 'create', 'id' => '77777777-7777-4777-8777-777777777771', 'category_id' => $catFood, 'subcategory_id' => null, 'name' => 'Food', 'amount' => '1000.00', 'alert_threshold' => 80],
+        ['action' => 'create', 'id' => '77777777-7777-4777-8777-777777777772', 'category_id' => $catTravel, 'subcategory_id' => null, 'name' => 'Travel', 'amount' => '0.00', 'alert_threshold' => 80],
+    ],
+]);
+$mixedRes = BudgetExcel::commitImport($transport, $user, $mixedValidated);
+$ok($mixedRes['month'] === '2027-01' && $transport->calls[1][1]['p_items'][1]['amount'] === '0.00', 'Mixed batch preserves 0.00 amount in RPC call');
+
+// 7. Surface clear ZERO_BUDGET_MIGRATION_REQUIRED error when DB rejects zero with VALIDATION_ERROR
+$oldDb = new class implements BudgetMutationTransport {
+    public function request(string $method, string $path, ?array $body = null, ?string $token = null): array { return []; }
+    public function budgetRpc(string $rpc, array $arguments, string $token): array {
+        throw new Failure(400, 'VALIDATION_ERROR');
+    }
+};
+$zeroErrCode = null;
+try {
+    BudgetExcel::commitImport($oldDb, $user, $mixedValidated);
+} catch (Failure $e) {
+    $zeroErrCode = $e->reason;
+}
+$ok($zeroErrCode === 'ZERO_BUDGET_MIGRATION_REQUIRED', 'Zero-budget RPC VALIDATION_ERROR mapped to ZERO_BUDGET_MIGRATION_REQUIRED');
+
 echo "$checks Excel budget export, preview, validation and atomic RPC tests PASS.\n";
