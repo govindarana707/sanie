@@ -20,7 +20,8 @@
         document.querySelectorAll('#dashboard-page [onclick], #dashboard-page .view-all').forEach(el=>{el.removeAttribute('onclick');if(el.tagName==='BUTTON')el.disabled=true;el.setAttribute('aria-disabled','true');el.style.cursor='default';});
         // Quick Add is a capability-aware chooser, not a mutation. Keep its
         // trigger usable so it can truthfully expose only enabled canonical flows.
-        document.querySelectorAll('.quick-action-btn, #main-app button[id^="add-"]:not(#add-account-btn), #main-app button[id*="save"], #main-app button[id*="delete"]:not(#deleted-tasks-btn), #main-app button[id*="edit"]').forEach(el=>{el.disabled=true;el.setAttribute('aria-disabled','true');});
+        const skipAdd=state.budget_writes_enabled===true?'#add-account-btn, #add-budget-btn':'#add-account-btn';
+        document.querySelectorAll(`.quick-action-btn, #main-app button[id^="add-"]:not(${skipAdd}), #main-app button[id*="save"], #main-app button[id*="delete"]:not(#deleted-tasks-btn), #main-app button[id*="edit"]`).forEach(el=>{el.disabled=true;el.setAttribute('aria-disabled','true');});
     }
     function chartState(mode) {
         for(const id of ['incomeExpenseChart','categoryChart']) {
