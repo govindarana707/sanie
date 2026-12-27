@@ -383,7 +383,7 @@ class App {
                     await window.appRouter?.navigate?.('budgets');
                     if (typeof window.budgetsManager?.showAddBudgetModal !== 'function') throw new Error('The canonical budget form is unavailable.');
                     if (!window.budgetsManager._supabaseBudgetData && typeof window.budgetsManager.loadBudgets === 'function') await window.budgetsManager.loadBudgets();
-                    window.budgetsManager.showAddBudgetModal();
+                    await window.budgetsManager.showAddBudgetModal();
                     focusFirstFormField();
                 }
             } catch (error) {

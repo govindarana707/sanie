@@ -76,6 +76,7 @@ class BudgetsManager {
     }
 
     async loadBudgets() {
+        if(window.SanIELocalWebsite?.loadBudgets)return window.SanIELocalWebsite.loadBudgets(this);
         if (!window.authManager?.isAuthenticated()) return;
 
         AjaxService?.showSkeleton('#budgets-grid');
@@ -96,6 +97,7 @@ class BudgetsManager {
     }
 
     async renderBudgets() {
+        const local=window.SanIELocalWebsite,money=local?.budgetMoney||Formatters.currency;
         const container = document.getElementById('budgets-grid');
         container.innerHTML = '';
         this._setOverview(0, 0);
@@ -113,7 +115,7 @@ class BudgetsManager {
             return;
         }
 
-        this._setOverview(this.visibleBudgets.reduce((sum, b) => sum + Number(b.amount || 0), 0), 0);
+        if(!local)this._setOverview(this.visibleBudgets.reduce((sum, b) => sum + Number(b.amount || 0), 0), 0);
 
         this.visibleBudgets.forEach(budget => {
             const card = document.createElement('div');
@@ -129,12 +131,12 @@ class BudgetsManager {
                             <span class="budget-category">${Formatters.escapeHTML(budget.scope_label || budget.category_name || 'All expenses')}</span>
                         </div>
                     </div>
-                    <button class="budget-delete-btn" title="Delete budget" aria-label="Delete ${Formatters.escapeHTML(budget.name)}" onclick="budgetsManager.deleteBudget(${budget.id})">
+                    <button class="budget-delete-btn" title="Delete budget" aria-label="Delete ${Formatters.escapeHTML(budget.name)}" onclick="budgetsManager.deleteBudget(${local?"'"+budget.id+"'":budget.id})">
                         <i class="fas fa-trash"></i>
                     </button>
                 </div>
                 <div class="budget-limit-row">
-                    <div><small>Budget limit</small><p class="budget-amount">${Formatters.currency(budget.amount)}</p></div>
+                    <div><small>Budget limit</small><p class="budget-amount">${money(budget.amount)}</p></div>
                     <span class="budget-period">${Formatters.escapeHTML(budget.period || 'monthly')}</span>
                 </div>
                 <div class="budget-progress-meta"><span>Spent</span><strong class="budget-progress-rate">0%</strong></div>
@@ -151,6 +153,7 @@ class BudgetsManager {
         });
 
         // Batch fetch all progress in one request
+        if(local){local.budgetProgress(this,container);return;}
         const ids = this.visibleBudgets.map(b => b.id);
         try {
             const [response,aggregateResponse] = await Promise.all([
@@ -173,6 +176,7 @@ class BudgetsManager {
     }
 
     _updateProgressCard(card, progress) {
+        if(window.SanIELocalWebsite?.updateBudgetProgress)return window.SanIELocalWebsite.updateBudgetProgress(card,progress);
         const percentage = Math.min(100, progress.percentage);
         let progressClass = '';
         if (percentage >= 90) progressClass = 'danger';
@@ -194,6 +198,7 @@ class BudgetsManager {
     }
 
     _setOverview(limit, spent) {
+        if(window.SanIELocalWebsite?.budgetOverview)return window.SanIELocalWebsite.budgetOverview(this);
         const remaining = Number(limit) - Number(spent);
         const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
         set('budget-total-limit', Formatters.currency(limit));

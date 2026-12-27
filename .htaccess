@@ -34,4 +34,5 @@ RewriteRule "(^|/)(?:\.git|\.agents|tests?|docs?|backups?|storage|diagnostics|fi
 <If "%{HTTP_HOST} == 'localhost' && (%{REMOTE_ADDR} == '127.0.0.1' || %{REMOTE_ADDR} == '::1')">
     SetEnv SANIE_TRANSACTION_CREATE_WRITES 1
     SetEnv SANIE_TRANSFER_CREATE_WRITES 1
+    SetEnv SANIE_BUDGET_WRITES 1
 </If>

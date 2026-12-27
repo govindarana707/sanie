@@ -372,6 +372,7 @@ try {
         // Quick Add belongs to app.js: invalidate older capability bindings too.
         $html=preg_replace('#assets/js/app\.js(?:\?[^" ]*)?#','assets/js/app.js?v='.hash_file('sha256',dirname(__DIR__,2).'/frontend/assets/js/app.js'),$html);
         $html=preg_replace('#assets/js/dashboard\.js(?:\?[^" ]*)?#','assets/js/dashboard.js?v='.hash_file('sha256',dirname(__DIR__,2).'/frontend/assets/js/dashboard.js'),$html);
+        $html=preg_replace('#assets/js/budgets\.js(?:\?[^" ]*)?#','assets/js/budgets.js?v='.hash_file('sha256',dirname(__DIR__,2).'/frontend/assets/js/budgets.js'),$html);
         // PWA installation is disabled on this isolated development origin.
         $html=str_replace('<link rel="manifest" href="manifest.webmanifest">','',$html);
         // Do not register a service worker or run legacy offline replay on this provider origin.
