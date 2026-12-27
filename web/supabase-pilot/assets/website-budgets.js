@@ -56,9 +56,10 @@
   proto.renderBudgets=async function(){
    await render.call(this);
    let controls=document.getElementById('budget-filter-controls');
-   if(!controls){controls=document.createElement('div');controls.id='budget-filter-controls';controls.className='d-flex flex-wrap gap-2 mb-3';controls.innerHTML='<label>Search budgets <input id="budget-search" class="form-control" type="search" maxlength="100"></label><label>Spending <select id="budget-spending-filter" class="form-control"><option value="all">All budgets</option><option value="over">Over budget</option><option value="within">Within budget</option></select></label><button type="button" class="btn btn-secondary" id="budget-refresh">Refresh</button><span id="budget-filter-count" role="status"></span>';document.getElementById('budgets-grid').before(controls);}
+   if(!controls){controls=document.createElement('div');controls.id='budget-filter-controls';controls.className='d-flex flex-wrap gap-2 mb-3 align-items-end';controls.innerHTML='<label>Search budgets <input id="budget-search" class="form-control" type="search" maxlength="100"></label><label>Spending <select id="budget-spending-filter" class="form-control"><option value="all">All budgets</option><option value="over">Over budget</option><option value="within">Within budget</option></select></label><button type="button" class="btn btn-secondary" id="budget-refresh">Refresh</button>'+(enabled()?'<button type="button" class="btn btn-outline-primary" id="budget-excel-export-btn"><i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Export Excel</button><button type="button" class="btn btn-outline-primary" id="budget-excel-import-btn"><i class="bi bi-upload" aria-hidden="true"></i> Import Excel</button>':'')+'<span id="budget-filter-count" role="status"></span>';document.getElementById('budgets-grid').before(controls);}
    const apply=()=>{const term=document.getElementById('budget-search').value.toLocaleLowerCase(),mode=document.getElementById('budget-spending-filter').value;let count=0;for(const card of document.querySelectorAll('#budgets-grid [data-budget-id]')){const b=this.budgets.find(b=>b.id===card.dataset.budgetId),p=this.progressById.get(b.id);const show=(b.name+' '+b.scope_label).toLocaleLowerCase().includes(term)&&(mode==='all'||(mode==='over'?p.is_over_budget:!p.is_over_budget));card.hidden=!show;if(show)count++;}document.getElementById('budget-filter-count').textContent=count+' matching budgets';};
    document.getElementById('budget-search').oninput=apply;document.getElementById('budget-spending-filter').onchange=apply;document.getElementById('budget-refresh').onclick=()=>this.loadBudgets();apply();
+   if(enabled()){const exp=document.getElementById('budget-excel-export-btn'),imp=document.getElementById('budget-excel-import-btn');if(exp)exp.onclick=()=>this.exportBudgetExcel();if(imp)imp.onclick=()=>this.showExcelImportModal();}
    renderHistory(this,this._supabaseBudgetData?.catalog||[]);
    if(enabled()){
     for(const button of document.querySelectorAll('#add-budget-btn,#budgets-page .budget-empty-state button,#budgets-page .budget-delete-btn')){button.disabled=false;button.removeAttribute('aria-disabled');}
@@ -103,6 +104,60 @@
    const messages={BUDGET_SCOPE_OVERLAP:'A budget already exists for the selected category, subcategory, and date range.',DATA_GENERATION_MISMATCH:'Your budget data is out of date. Refresh and try again.',CONFLICT:'Your budget data is out of date. Refresh and try again.',IDEMPOTENCY_MISMATCH:'This saved budget request conflicts with an earlier request. Use Recover pending budget.',VALIDATION_ERROR:'Check the budget details and try again.',FORBIDDEN_REFERENCE:'The selected category or subcategory is unavailable.',NOT_FOUND:'The budget no longer exists. Refresh and try again.'};
    throw Object.assign(new Error(messages[code]||(response.status>=500||response.ok?'Outcome unknown. Recover the same saved request.':'Budget was not saved ('+(code||response.status)+').')), {status:response.ok?503:response.status,code});
    }finally{submitting.delete(key);}
+  };
+  proto.exportBudgetExcel=async function(){
+   if(!enabled())return NotificationService.error('Budget writes are disabled.');
+   try{
+    const res=await fetch('/sanie/backend/api/budgets/excel/export?month='+encodeURIComponent(this.selectedMonth),{credentials:'same-origin',cache:'no-store'});
+    if(!res.ok)throw new Error('Could not export Excel template.');
+    const blob=await res.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='SanIE-Budgets-'+this.selectedMonth+'.xlsx';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+    NotificationService.success('Exported monthly budget workbook.');
+   }catch(e){NotificationService.error(e?.message||'Excel export failed.');}
+  };
+  proto.showExcelImportModal=function(){
+   if(!enabled())return NotificationService.error('Budget writes are disabled.');
+   let previewData=null,busy=false,requestId=null;
+   const html='<form id="budget-excel-import-form"><p class="text-muted mb-2">Upload a monthly <strong>.xlsx</strong> workbook exported from SanIE. Existing allocations are updated, blank amounts are skipped/preserved, and any invalid row rejects the entire batch.</p><div class="mb-3"><label class="d-block">Select .xlsx workbook<input type="file" id="budget-excel-file" accept=".xlsx" class="form-control mt-1" required></label></div><div class="mb-3"><button type="button" class="btn btn-outline-primary" id="budget-excel-preview-btn">Preview Allocations</button></div><div id="budget-excel-preview"></div><p role="alert" class="text-danger mt-2" id="canonical-budget-error"></p></form>';
+   window.modalService.open({title:'Import Monthly Budgets (.xlsx)',bodyHTML:html,saveText:'Confirm Import',onSave:async()=>{
+    if(busy)return;const err=document.getElementById('canonical-budget-error');err.textContent='';
+    if(!previewData||!previewData.can_commit){err.textContent='Preview a valid .xlsx workbook with changes before importing.';return;}
+    busy=true;const saveBtn=document.getElementById('modal-save-btn');if(saveBtn)saveBtn.disabled=true;
+    if(!requestId)requestId=crypto.randomUUID();
+    try{
+     const res=await fetch('/sanie/backend/api/budgets/excel/import',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({month:previewData.month,data_generation:previewData.data_generation,request_id:requestId,items:previewData.items,csrf:window.SANIE_LOCAL_PROVIDER.csrf})});
+     const out=await res.json();
+     if(!res.ok||out.success!==true)throw new Error(out.message||'Import failed.');
+     window.modalService.close();
+     this._supabaseBudgetEpoch=(this._supabaseBudgetEpoch||0)+1;this._supabaseBudgetLoadPromise=null;this._supabaseBudgetLoadMonth=null;
+     local.financialDataChanged?.();
+     if(previewData.month&&/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(previewData.month)){this.selectedMonth=previewData.month;const m=document.getElementById('budget-month');if(m)m.value=previewData.month;}
+     await this.loadBudgets();
+     NotificationService.success('Imported budgets: '+out.data.created_count+' created, '+out.data.updated_count+' updated.');
+    }catch(e){err.textContent=e?.message||'Import failed.';if(saveBtn&&previewData?.can_commit)saveBtn.disabled=false;}finally{busy=false;}
+   }});
+   for(const key of ['modal-draft-btn','modal-reset-btn']){const el=document.getElementById(key);if(el)el.style.display='none';}
+   const saveBtn=document.getElementById('modal-save-btn');if(saveBtn)saveBtn.disabled=true;
+   document.getElementById('budget-excel-import-form').onsubmit=e=>{e.preventDefault();};
+   document.getElementById('budget-excel-file').onchange=()=>{previewData=null;requestId=null;if(saveBtn)saveBtn.disabled=true;document.getElementById('budget-excel-preview').innerHTML='';document.getElementById('canonical-budget-error').textContent='';};
+   document.getElementById('budget-excel-preview-btn').onclick=async()=>{
+    const fileInput=document.getElementById('budget-excel-file'),err=document.getElementById('canonical-budget-error'),box=document.getElementById('budget-excel-preview');
+    err.textContent='';box.innerHTML='';previewData=null;requestId=null;if(saveBtn)saveBtn.disabled=true;
+    const f=fileInput?.files?.[0];if(!f){err.textContent='Please choose an .xlsx file first.';return;}
+    if(!f.name.toLowerCase().endsWith('.xlsx')){err.textContent='Only .xlsx files are supported.';return;}
+    const fd=new FormData();fd.append('file',f);fd.append('csrf',window.SANIE_LOCAL_PROVIDER.csrf);
+    try{
+     const res=await fetch('/sanie/backend/api/budgets/excel/preview',{method:'POST',credentials:'same-origin',cache:'no-store',body:fd});
+     const out=await res.json();
+     if(!res.ok||out.success!==true)throw new Error(out.message||'Could not parse workbook.');
+     previewData=out.data;const s=previewData.summary;
+     const badge=(label,val,cls)=>`<span class="badge ${cls} me-1">${escape(label)}: ${val}</span>`;
+     const summaryHtml='<div class="mb-2"><strong>Target Month:</strong> '+escape(previewData.month)+' ('+escape(previewData.period_start)+' to '+escape(previewData.period_end)+') · '+escape(previewData.currency)+'</div><div class="mb-2">'+badge('New',s.new,'bg-success')+badge('Updated',s.updated,'bg-primary')+badge('Unchanged',s.unchanged,'bg-secondary')+badge('Skipped',s.skipped,'bg-warning text-dark')+badge('Invalid',s.invalid,'bg-danger')+'</div>'+(previewData.has_invalid?'<div class="alert alert-danger py-2">Invalid rows detected. Fix all invalid rows in the workbook before importing; partial imports are not allowed.</div>':'');
+     const rowsHtml=previewData.rows.map(r=>'<tr><td>'+escape(r.sn||r.row_number)+'</td><td>'+escape(r.category)+'</td><td>'+escape(r.subcategory||'-')+'</td><td>'+(r.old_amount?local.budgetMoney(r.old_amount):'-')+'</td><td>'+(r.new_amount?local.budgetMoney(r.new_amount):escape(r.raw_amount||'-'))+'</td><td>'+escape(r.status)+'</td><td>'+escape(r.reason||'')+'</td></tr>').join('');
+     box.innerHTML=summaryHtml+'<div style="max-height:280px;overflow:auto"><table class="table table-sm"><thead><tr><th>S.N.</th><th>Category</th><th>Subcategory</th><th>Current</th><th>New</th><th>Status</th><th>Details</th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div>';
+     if(saveBtn)saveBtn.disabled=!previewData.can_commit;
+    }catch(e){err.textContent=e?.message||'Preview failed.';}
+   };
   };
   proto.deleteBudget=async function(id){
    if(!enabled()){const el=document.getElementById('budgets-provider-status');if(el){el.textContent='Budget writes are disabled.';el.hidden=false;}return;}

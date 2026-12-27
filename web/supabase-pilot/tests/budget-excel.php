@@ -1,0 +1,151 @@
+<?php declare(strict_types=1);
+require_once dirname(__DIR__) . '/src/Foundation.php';
+require_once dirname(__DIR__) . '/src/BudgetExcel.php';
+
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use SanIE\Pilot\{BudgetExcel, BudgetMutationTransport, Failure};
+
+$user = '11111111-1111-4111-8111-111111111111';
+$catFood = '22222222-2222-4222-8222-222222222221';
+$catTravel = '22222222-2222-4222-8222-222222222222';
+$catSalary = '22222222-2222-4222-8222-222222222223';
+$subMeals = '33333333-3333-4333-8333-333333333331';
+$budgetFood = '44444444-4444-4444-8444-444444444441';
+$budgetMeals = '44444444-4444-4444-8444-444444444442';
+
+$data = [
+    'data_generation' => 3,
+    'categories' => [
+        ['id' => $catFood, 'name' => 'Food', 'category_type' => 'expense', 'status' => 'active', 'deleted_at' => null, 'sort_order' => 1],
+        ['id' => $catTravel, 'name' => 'Travel', 'category_type' => 'expense', 'status' => 'active', 'deleted_at' => null, 'sort_order' => 2],
+        ['id' => $catSalary, 'name' => 'Salary', 'category_type' => 'income', 'status' => 'active', 'deleted_at' => null, 'sort_order' => 3],
+    ],
+    'subcategories' => [
+        ['id' => $subMeals, 'category_id' => $catFood, 'name' => 'Meals', 'status' => 'active', 'deleted_at' => null, 'sort_order' => 1],
+    ],
+    'budgets' => [
+        [
+            'id' => $budgetFood,
+            'category_id' => $catFood,
+            'subcategory_id' => null,
+            'name' => 'Food',
+            'amount' => '500.00',
+            'period' => 'monthly',
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-31',
+            'alert_threshold' => 80,
+            'is_active' => true,
+            'deleted_at' => null,
+            'version' => 2,
+        ],
+        [
+            'id' => $budgetMeals,
+            'category_id' => $catFood,
+            'subcategory_id' => $subMeals,
+            'name' => 'Food - Meals',
+            'amount' => '200.00',
+            'period' => 'monthly',
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-31',
+            'alert_threshold' => 80,
+            'is_active' => true,
+            'deleted_at' => null,
+            'version' => 1,
+        ],
+    ],
+];
+
+$checks = 0;
+$ok = static function (bool $cond, string $msg) use (&$checks): void {
+    if (!$cond) {
+        throw new RuntimeException('FAIL: ' . $msg);
+    }
+    $checks++;
+};
+
+// 1. Export workbook
+$xlsx = BudgetExcel::exportWorkbook($data, '2026-12');
+$ok(substr($xlsx, 0, 4) === "PK\x03\x04", 'Export produces valid zip/xlsx header');
+
+$tmp = tempnam(sys_get_temp_dir(), 'sanie-test-');
+file_put_contents($tmp, $xlsx);
+$book = IOFactory::load($tmp);
+$info = $book->getSheetByName('Budget Info');
+$alloc = $book->getSheetByName('Allocations');
+$ok($info !== null && $alloc !== null, 'Both worksheets present');
+$ok($info->getCell('B4')->getValue() === '2026-12', 'Budget Info month set');
+$ok($info->getCell('B8')->getValue() === 'NPR', 'Budget Info currency is NPR');
+$ok($alloc->getColumnDimension('F')->getVisible() === false, 'Category ID column hidden');
+$ok($alloc->getColumnDimension('G')->getVisible() === false, 'Subcategory ID column hidden');
+$ok($alloc->getCell('B2')->getValue() === 'Food' && (float)$alloc->getCell('D2')->getValue() === 500.0, 'Existing Food allocation exported');
+$ok($alloc->getCell('C3')->getValue() === 'Meals' && (float)$alloc->getCell('D3')->getValue() === 200.0, 'Existing Meals allocation exported');
+$ok($alloc->getCell('B4')->getValue() === 'Travel' && (string)$alloc->getCell('D4')->getValue() === '', 'Travel exported with blank amount');
+$ok($alloc->getCell('B5')->getValue() === null, 'Income category excluded');
+
+// 2. Roundtrip preview: unchanged (Food 500), updated (Meals 250), new (Travel 300.50)
+$alloc->setCellValue('D3', 250);
+$alloc->setCellValue('D4', 300.50);
+$writer = new Xlsx($book);
+$writer->save($tmp);
+$preview = BudgetExcel::parseAndPreview((string)file_get_contents($tmp), $data);
+$ok($preview['month'] === '2026-12', 'Month auto-detected');
+$ok($preview['summary'] === ['new' => 1, 'updated' => 1, 'unchanged' => 1, 'skipped' => 0, 'invalid' => 0], 'Summary counts match');
+$ok($preview['can_commit'] === true && $preview['has_invalid'] === false, 'Valid batch can commit');
+$ok(count($preview['items']) === 2, 'Two mutation items prepared');
+
+// 3. Blank amount skipped, zero amount invalid (rejects batch)
+$alloc->setCellValue('D2', ''); // Food blank => skipped
+$alloc->setCellValue('D4', 0);  // Travel zero => invalid
+$writer = new Xlsx($book);
+$writer->save($tmp);
+$badPreview = BudgetExcel::parseAndPreview((string)file_get_contents($tmp), $data);
+$ok($badPreview['summary']['skipped'] === 1, 'Blank amount skipped');
+$ok($badPreview['summary']['invalid'] === 1, 'Zero amount marked invalid');
+$ok($badPreview['has_invalid'] === true && $badPreview['can_commit'] === false && $badPreview['items'] === [], 'Invalid row rejects entire batch');
+
+// 4. Reject non-xlsx
+$rejected = false;
+try {
+    BudgetExcel::parseAndPreview('not,an,xlsx', $data);
+} catch (Failure $e) {
+    $rejected = ($e->status === 400);
+}
+$ok($rejected, 'Non-xlsx rejected');
+@unlink($tmp);
+
+// 5. Commit import via synthetic transport
+$_SESSION['auth'] = ['id' => $user, 'access' => 'token'];
+$transport = new class implements BudgetMutationTransport {
+    public array $calls = [];
+    public function request(string $method, string $path, ?array $body = null, ?string $token = null): array { return []; }
+    public function budgetRpc(string $rpc, array $arguments, string $token): array {
+        $this->calls[] = [$rpc, $arguments];
+        return ['month' => $arguments['p_month'], 'created_count' => 1, 'updated_count' => 1, 'budgets' => [], 'replayed' => false];
+    }
+};
+
+putenv('SANIE_BUDGET_WRITES=0');
+$gated = false;
+try {
+    BudgetExcel::commitImport($transport, $user, BudgetExcel::validateImportInput([
+        'month' => '2026-12',
+        'data_generation' => 3,
+        'request_id' => '55555555-5555-4555-8555-555555555555',
+        'items' => $preview['items'],
+    ]));
+} catch (Failure $e) {
+    $gated = ($e->status === 405);
+}
+$ok($gated, 'Gate blocks import when SANIE_BUDGET_WRITES=0');
+
+putenv('SANIE_BUDGET_WRITES=1');
+$res = BudgetExcel::commitImport($transport, $user, BudgetExcel::validateImportInput([
+    'month' => '2026-12',
+    'data_generation' => 3,
+    'request_id' => '55555555-5555-4555-8555-555555555555',
+    'items' => $preview['items'],
+]));
+$ok($res['created_count'] === 1 && $res['updated_count'] === 1 && $transport->calls[0][0] === 'bulk_allocate_monthly_budgets', 'Import calls bulk_allocate_monthly_budgets RPC');
+
+echo "$checks Excel budget export, preview, validation and atomic RPC tests PASS.\n";

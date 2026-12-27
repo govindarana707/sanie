@@ -108,6 +108,54 @@ try {
         $result=\SanIE\Pilot\BudgetMutations::change($transport,$user['id'],$input);
         header('Content-Type: application/json');echo json_encode(['success'=>true,'data'=>$result],JSON_THROW_ON_ERROR);exit;
     }
+    if($path==='/sanie/backend/api/budgets/excel/export'){
+        if(!\SanIE\Pilot\BudgetMutations::enabled()||$method!=='GET')throw new Failure(405);
+        if(array_diff(array_keys($_GET),['month'])||!is_string($_GET['month']??null))throw new Failure(400);
+        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        require_once __DIR__.'/src/BudgetExcel.php';
+        $meta=\SanIE\Pilot\BudgetExcel::validateMonth($_GET['month']);
+        $data=(new Reads($transport))->budgets($user['id']);
+        $bytes=\SanIE\Pilot\BudgetExcel::exportWorkbook($data,$meta['month']);
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="SanIE-Budgets-'.$meta['month'].'.xlsx"');
+        header('Cache-Control: private, no-store');
+        header('Content-Length: '.strlen($bytes));
+        echo $bytes;exit;
+    }
+    if($path==='/sanie/backend/api/budgets/excel/preview'){
+        if(!\SanIE\Pilot\BudgetMutations::enabled()||$method!=='POST')throw new Failure(405);
+        if($_GET)throw new Failure(400);
+        Sessions::start($config->origin);
+        $csrf=$_SERVER['HTTP_X_CSRF_TOKEN']??($_POST['csrf']??null);
+        Sessions::csrf(is_string($csrf)?$csrf:null,$_SERVER['HTTP_ORIGIN']??null,$config->origin);
+        if(($_SERVER['HTTP_ORIGIN']??'')!==$config->origin)throw new Failure(419);
+        $file=$_FILES['file']??null;
+        if(!is_array($file)||($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']??''))throw new Failure(400,'VALIDATION_ERROR');
+        if((int)($file['size']??0)<=0||(int)$file['size']>2*1024*1024)throw new Failure(400,'VALIDATION_ERROR');
+        if(strtolower(pathinfo((string)($file['name']??''),PATHINFO_EXTENSION))!=='xlsx')throw new Failure(400,'VALIDATION_ERROR');
+        $bytes=file_get_contents($file['tmp_name']);
+        if(!is_string($bytes))throw new Failure(400,'VALIDATION_ERROR');
+        $transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        require_once __DIR__.'/src/BudgetExcel.php';
+        $data=(new Reads($transport))->budgets($user['id']);
+        $preview=\SanIE\Pilot\BudgetExcel::parseAndPreview($bytes,$data);
+        header('Content-Type: application/json');echo json_encode(['success'=>true,'data'=>$preview],JSON_THROW_ON_ERROR);exit;
+    }
+    if($path==='/sanie/backend/api/budgets/excel/import'){
+        if(!\SanIE\Pilot\BudgetMutations::enabled()||$method!=='POST')throw new Failure(405);
+        if($_GET)throw new Failure(400);
+        $raw=file_get_contents('php://input',false,null,0,262145);if(strlen($raw)>262144)throw new Failure(400,'VALIDATION_ERROR');
+        $input=json_decode($raw,true);if(!is_array($input))throw new Failure(400,'VALIDATION_ERROR');
+        Sessions::start($config->origin);
+        Sessions::csrf(is_string($input['csrf']??null)?$input['csrf']:null,$_SERVER['HTTP_ORIGIN']??null,$config->origin);
+        if(($_SERVER['HTTP_ORIGIN']??'')!==$config->origin)throw new Failure(419);
+        unset($input['csrf']);
+        require_once __DIR__.'/src/BudgetExcel.php';
+        $validated=\SanIE\Pilot\BudgetExcel::validateImportInput($input);
+        $transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        $result=\SanIE\Pilot\BudgetExcel::commitImport($transport,$user['id'],$validated);
+        header('Content-Type: application/json');echo json_encode(['success'=>true,'data'=>$result],JSON_THROW_ON_ERROR);exit;
+    }
     if($path==='/sanie/backend/api/transactions/mutate'){
         if($method!=='POST'||$_GET)throw new Failure(405);
         $raw=file_get_contents('php://input',false,null,0,8193);if(strlen($raw)>8192)throw new Failure(400);
@@ -416,4 +464,4 @@ try {
         header('Content-Type: '.(['css'=>'text/css','js'=>'text/javascript','svg'=>'image/svg+xml','png'=>'image/png','jpg'=>'image/jpeg','jpeg'=>'image/jpeg','webp'=>'image/webp','ico'=>'image/x-icon','woff'=>'font/woff','woff2'=>'font/woff2'][$ext])); readfile($file); exit;
     }
     throw new Failure(404);
-} catch (Failure $e) { http_response_code($e->status); if($e->status===419) header('HTTP/1.1 419 Form expired',true,419); header('Content-Type: application/json');$error=['success'=>false,'message'=>$e->status===401?'Sign-in required. Open /pilot/login.':'Local provider unavailable.'];if($path==='/sanie/backend/api/auth/login'&&$e->reason==='auth-invalid_credentials'){$error['code']='INVALID_CREDENTIALS';$error['message']='Email or password is incorrect.';}if(in_array($path,['/sanie/backend/api/tasks/mutate','/sanie/backend/api/tasks/outcome'],true)&&in_array($e->reason,['VALIDATION_ERROR','CONFLICT','NOT_FOUND','INVALID_STATE','UNAUTHENTICATED','UNKNOWN_OUTCOME','PENDING_OUTCOME','RECOVERY_UNAVAILABLE'],true))$error['code']=$e->reason;if(in_array($path,['/sanie/backend/api/categories/mutate','/sanie/backend/api/categories/recovery'],true)&&in_array($e->reason,['VALIDATION_ERROR','CONFLICT','NOT_FOUND','FORBIDDEN_REFERENCE','DATA_GENERATION_MISMATCH','IDEMPOTENCY_MISMATCH','INVALID_STATE','UNAUTHENTICATED','UNKNOWN_OUTCOME','RECOVERY_PENDING','RECOVERY_STALE','RECOVERY_UNAVAILABLE'],true))$error['code']=$e->reason;if(in_array($path,['/sanie/backend/api/transactions/mutate','/sanie/backend/api/transactions/recovery'],true)&&in_array($e->reason,['VALIDATION_ERROR','CONFLICT','NOT_FOUND','FORBIDDEN_REFERENCE','DATA_GENERATION_MISMATCH','IDEMPOTENCY_MISMATCH','INVALID_STATE','INSUFFICIENT_FUNDS','UNAUTHENTICATED','UNKNOWN_OUTCOME','PENDING_OUTCOME','READ_ONLY_RECOVERY_REQUIRED','RECOVERY_UNAVAILABLE'],true))$error['code']=$e->reason;if($path==='/sanie/backend/api/transactions/mutate'&&$e->status===400)$error['code']='VALIDATION_ERROR';if(str_starts_with($path,'/sanie/backend/api/accounts/')&&in_array($e->reason,['VALIDATION_ERROR','CONFLICT','DEFAULT_CONFLICT','DEFAULT_STATE_CONFLICT','DATA_GENERATION_MISMATCH','IDEMPOTENCY_MISMATCH','DUPLICATE_ACCOUNT','NONZERO_BALANCE','ACCOUNT_IN_USE','ACTIVE_RECURRING','REPLACEMENT_REQUIRED','INVALID_STATE','NOT_FOUND','UNAUTHENTICATED','UNKNOWN_OUTCOME'],true))$error['code']=$e->reason;if($path==='/sanie/backend/api/budgets/mutate'&&in_array($e->reason,['VALIDATION_ERROR','CONFLICT','NOT_FOUND','FORBIDDEN_REFERENCE','DATA_GENERATION_MISMATCH','IDEMPOTENCY_MISMATCH','BUDGET_SCOPE_OVERLAP','UNAUTHENTICATED','UNKNOWN_OUTCOME'],true)){$error['code']=$e->reason;$error['message']=match($e->reason){'BUDGET_SCOPE_OVERLAP'=>'A budget already exists for the selected category, subcategory, and date range.','DATA_GENERATION_MISMATCH','CONFLICT'=>'Your budget data is out of date. Refresh and try again.','IDEMPOTENCY_MISMATCH'=>'This saved budget request conflicts with an earlier request. Use Recover pending budget.','VALIDATION_ERROR'=>'Check the budget details and try again.','FORBIDDEN_REFERENCE'=>'The selected category or subcategory is unavailable.','NOT_FOUND'=>'The budget no longer exists. Refresh and try again.','UNAUTHENTICATED'=>'Sign-in required. Open /pilot/login.',default=>'The budget request could not be confirmed. Recover the saved request before trying again.'};}echo json_encode($error); }
+} catch (Failure $e) { http_response_code($e->status); if($e->status===419) header('HTTP/1.1 419 Form expired',true,419); header('Content-Type: application/json');$error=['success'=>false,'message'=>$e->status===401?'Sign-in required. Open /pilot/login.':'Local provider unavailable.'];if($path==='/sanie/backend/api/auth/login'&&$e->reason==='auth-invalid_credentials'){$error['code']='INVALID_CREDENTIALS';$error['message']='Email or password is incorrect.';}if(in_array($path,['/sanie/backend/api/tasks/mutate','/sanie/backend/api/tasks/outcome'],true)&&in_array($e->reason,['VALIDATION_ERROR','CONFLICT','NOT_FOUND','INVALID_STATE','UNAUTHENTICATED','UNKNOWN_OUTCOME','PENDING_OUTCOME','RECOVERY_UNAVAILABLE'],true))$error['code']=$e->reason;if(in_array($path,['/sanie/backend/api/categories/mutate','/sanie/backend/api/categories/recovery'],true)&&in_array($e->reason,['VALIDATION_ERROR','CONFLICT','NOT_FOUND','FORBIDDEN_REFERENCE','DATA_GENERATION_MISMATCH','IDEMPOTENCY_MISMATCH','INVALID_STATE','UNAUTHENTICATED','UNKNOWN_OUTCOME','RECOVERY_PENDING','RECOVERY_STALE','RECOVERY_UNAVAILABLE'],true))$error['code']=$e->reason;if(in_array($path,['/sanie/backend/api/transactions/mutate','/sanie/backend/api/transactions/recovery'],true)&&in_array($e->reason,['VALIDATION_ERROR','CONFLICT','NOT_FOUND','FORBIDDEN_REFERENCE','DATA_GENERATION_MISMATCH','IDEMPOTENCY_MISMATCH','INVALID_STATE','INSUFFICIENT_FUNDS','UNAUTHENTICATED','UNKNOWN_OUTCOME','PENDING_OUTCOME','READ_ONLY_RECOVERY_REQUIRED','RECOVERY_UNAVAILABLE'],true))$error['code']=$e->reason;if($path==='/sanie/backend/api/transactions/mutate'&&$e->status===400)$error['code']='VALIDATION_ERROR';if(str_starts_with($path,'/sanie/backend/api/accounts/')&&in_array($e->reason,['VALIDATION_ERROR','CONFLICT','DEFAULT_CONFLICT','DEFAULT_STATE_CONFLICT','DATA_GENERATION_MISMATCH','IDEMPOTENCY_MISMATCH','DUPLICATE_ACCOUNT','NONZERO_BALANCE','ACCOUNT_IN_USE','ACTIVE_RECURRING','REPLACEMENT_REQUIRED','INVALID_STATE','NOT_FOUND','UNAUTHENTICATED','UNKNOWN_OUTCOME'],true))$error['code']=$e->reason;if(in_array($path,['/sanie/backend/api/budgets/mutate','/sanie/backend/api/budgets/excel/preview','/sanie/backend/api/budgets/excel/import'],true)&&in_array($e->reason,['VALIDATION_ERROR','CONFLICT','NOT_FOUND','FORBIDDEN_REFERENCE','DATA_GENERATION_MISMATCH','IDEMPOTENCY_MISMATCH','BUDGET_SCOPE_OVERLAP','UNAUTHENTICATED','UNKNOWN_OUTCOME'],true)){$error['code']=$e->reason;$error['message']=match($e->reason){'BUDGET_SCOPE_OVERLAP'=>'A budget already exists for the selected category, subcategory, and date range.','DATA_GENERATION_MISMATCH','CONFLICT'=>'Your budget data is out of date. Refresh and try again.','IDEMPOTENCY_MISMATCH'=>'This saved budget request conflicts with an earlier request. Use Recover pending budget.','VALIDATION_ERROR'=>'Check the budget details and try again.','FORBIDDEN_REFERENCE'=>'The selected category or subcategory is unavailable.','NOT_FOUND'=>'The budget no longer exists. Refresh and try again.','UNAUTHENTICATED'=>'Sign-in required. Open /pilot/login.',default=>'The budget request could not be confirmed. Recover the saved request before trying again.'};}echo json_encode($error); }

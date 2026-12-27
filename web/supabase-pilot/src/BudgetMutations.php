@@ -39,6 +39,14 @@ final class BudgetMutations {
         return $args;
     }
     public static function validateRpc(string $rpc,array $args):void {
+        if($rpc==='bulk_allocate_monthly_budgets'){
+            $fields=['p_month','p_items','p_request','p_generation'];
+            if(array_diff(array_keys($args),$fields)||array_diff($fields,array_keys($args)))throw new Failure(400);
+            if(!is_string($args['p_month']??null)||!preg_match('/^[1-9]\d{3}-(0[1-9]|1[0-2])$/D',$args['p_month'])
+                ||!is_array($args['p_items']??null)||count($args['p_items'])<1||count($args['p_items'])>500
+                ||!uuid($args['p_request']??null)||!is_int($args['p_generation']??null)||$args['p_generation']<1)throw new Failure(400);
+            return;
+        }
         if(!preg_match('/^(create|update|archive)_budget$/D',$rpc,$match))throw new Failure(405);
         $map=['p_id'=>'id','p_request'=>'request_id','p_generation'=>'data_generation','p_base_version'=>'expected_version','p_name'=>'name','p_amount'=>'amount','p_period'=>'period','p_start'=>'start_date','p_end'=>'end_date','p_alert_threshold'=>'alert_threshold','p_category'=>'category_id','p_subcategory'=>'subcategory_id'];
         $in=['action'=>$match[1]];foreach($args as $key=>$value){if(!isset($map[$key]))throw new Failure(400);$in[$map[$key]]=$value;}self::input($in);

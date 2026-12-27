@@ -280,7 +280,7 @@
         if(event.target===document.getElementById('login-form'))return;
         if(['karobar-person-form','karobar-tx-form'].includes(event.target.id)&&Object.values(window.SANIE_LOCAL_PROVIDER?.karobar_capabilities||{}).some(Boolean))return;
         if(event.target.id==='canonical-transaction-form'&&Object.values(window.SANIE_LOCAL_PROVIDER?.transaction_capabilities||{}).some(Boolean))return;
-        if(event.target.id==='canonical-budget-form'&&state.budget_writes_enabled===true)return;
+        if(['canonical-budget-form','budget-excel-import-form'].includes(event.target.id)&&state.budget_writes_enabled===true)return;
         if(window.SanIELocalWebsite.profileWritesEnabled&&event.target.id==='profile-form')return;
         if((window.SanIELocalWebsite.categoryMetadataWritesEnabled&&['category-form','subcategory-form'].includes(event.target.id))||(window.SanIELocalWebsite.categoryCreateWritesEnabled&&event.target.id==='category-form')||(window.SanIELocalWebsite.subcategoryCreateWritesEnabled&&event.target.id==='subcategory-form'))return;
         event.preventDefault();event.stopImmediatePropagation();status('Writes are disabled in local Supabase mode.');
