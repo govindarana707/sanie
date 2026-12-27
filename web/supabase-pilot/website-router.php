@@ -2,8 +2,9 @@
 // Same existing frontend and Dashboard API paths on an explicitly enabled isolated origin.
 use SanIE\Pilot\{Auth,Config,Failure,HttpTransport,Reads,Sessions,WebsiteDashboardProvider};
 $path=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH);
-if ((!defined('SANIE_DEFAULT_SUPABASE_ENTRY') && PHP_SAPI !== 'cli-server') || getenv('SANIE_PILOT_ENABLED')!=='1'
-    || getenv('SANIE_WEBSITE_PROVIDER')!=='supabase' || !in_array($_SERVER['REMOTE_ADDR']??'', ['127.0.0.1','::1'],true)) {
+$defaultEntry=defined('SANIE_DEFAULT_SUPABASE_ENTRY')&&is_array($sanieDefaultEntry??null);
+if ((!$defaultEntry && PHP_SAPI !== 'cli-server')
+    || (!$defaultEntry && (getenv('SANIE_PILOT_ENABLED')!=='1' || getenv('SANIE_WEBSITE_PROVIDER')!=='supabase')) || !in_array($_SERVER['REMOTE_ADDR']??'', ['127.0.0.1','::1'],true)) {
     http_response_code(404); exit('Not found');
 }
 require_once __DIR__.'/src/Foundation.php';
@@ -12,7 +13,9 @@ header('Cache-Control: no-store, private'); header('X-Content-Type-Options: nosn
 // Match the existing frontend's inline handlers and approved CDN dependencies.
 header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://code.jquery.com https://cdn.datatables.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.datatables.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net data:; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net https://code.jquery.com https://cdn.datatables.net https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
 try {
-    $config=Config::environment();
+    $config=$defaultEntry
+        ? new Config($sanieDefaultEntry['origin'],$sanieDefaultEntry['url'],$sanieDefaultEntry['key'],false,false)
+        : Config::environment();
     $expectedHost=parse_url($config->origin,PHP_URL_HOST).(parse_url($config->origin,PHP_URL_PORT)?':'.parse_url($config->origin,PHP_URL_PORT):'');
     if (($_SERVER['HTTP_HOST']??'')!==$expectedHost) throw new Failure(403);
     if ($path==='/pilot/dashboard' && ($_SERVER['REQUEST_METHOD']??'GET')==='GET') {
