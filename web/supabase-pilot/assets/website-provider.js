@@ -11,6 +11,7 @@
         const [whole,fraction]=value.split('.'); return `${currency==='NPR'?'Rs':currency} ${whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')}.${fraction}`;
     };
     function status(message) {
+        if(state.debug!==true){document.getElementById('dashboard-provider-status')?.remove?.();return;}
         let el=document.getElementById('dashboard-provider-status');
         if(!el) { el=document.createElement('div');el.id='dashboard-provider-status';el.className='alert alert-info';el.setAttribute('role','status');document.getElementById('dashboard-page').prepend(el); }
         el.textContent=message;
@@ -148,6 +149,7 @@
             this.authenticated=true;auth.authState='AUTHENTICATED';
             auth.currentUser={id:state.id,first_name:state.first_name,last_name:state.last_name,email:state.email,avatar:null};
             auth.showMainApp();
+            text('user-name',state.full_name||[state.first_name,state.last_name].filter(Boolean).join(' ')||'Your profile');
         },
         async logout() {
             const response=await fetch('/sanie/backend/api/auth/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf:state.csrf})});

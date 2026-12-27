@@ -371,14 +371,16 @@ try {
         $html=file_get_contents(dirname(__DIR__,2).'/frontend/index.html');
         // Quick Add belongs to app.js: invalidate older capability bindings too.
         $html=preg_replace('#assets/js/app\.js(?:\?[^" ]*)?#','assets/js/app.js?v='.hash_file('sha256',dirname(__DIR__,2).'/frontend/assets/js/app.js'),$html);
+        $html=preg_replace('#assets/js/dashboard\.js(?:\?[^" ]*)?#','assets/js/dashboard.js?v='.hash_file('sha256',dirname(__DIR__,2).'/frontend/assets/js/dashboard.js'),$html);
         // PWA installation is disabled on this isolated development origin.
         $html=str_replace('<link rel="manifest" href="manifest.webmanifest">','',$html);
         // Do not register a service worker or run legacy offline replay on this provider origin.
         $html=preg_replace('#<script defer src="assets/js/(?:sync-engine|pwa-controller|offline-storage)\.js[^" ]*"></script>#','',$html);
-        $metadata=is_array($user['user_metadata']??null)?$user['user_metadata']:[];
+        require_once __DIR__.'/src/ProfileIdentity.php';
+        $identity=\SanIE\Pilot\ProfileIdentity::read($pilotFixtureTransport??new HttpTransport($config),$user);
         $bootstrap=json_encode(['id'=>$user['id']??null,'csrf'=>$_SESSION['csrf'],'account_metadata_writes_enabled'=>\SanIE\Pilot\AccountManagement::enabled(),'account_capabilities'=>\SanIE\Pilot\AccountManagement::capabilities(),'transaction_capabilities'=>\SanIE\Pilot\TransactionMutations::capabilities(),'karobar_capabilities'=>\SanIE\Pilot\KarobarMutations::capabilities(),'tasks_writes_enabled'=>\SanIE\Pilot\TaskMutations::enabled(),'budget_writes_enabled'=>\SanIE\Pilot\BudgetMutations::enabled(),'notification_read_state_enabled'=>\SanIE\Pilot\NotificationReadState::enabled(),'category_metadata_writes_enabled'=>\SanIE\Pilot\CategoryMutations::enabled(),'category_create_writes_enabled'=>\SanIE\Pilot\CategoryMutations::createEnabled(),'subcategory_create_writes_enabled'=>\SanIE\Pilot\CategoryMutations::subcategoryCreateEnabled(),'profile_writes_enabled'=>\SanIE\Pilot\ProfileWrites::enabled(),
-            'first_name'=>is_string($metadata['first_name']??null)?$metadata['first_name']:'Supabase',
-            'last_name'=>is_string($metadata['last_name']??null)?$metadata['last_name']:'',
+            'first_name'=>$identity['first_name'],'last_name'=>$identity['last_name'],'full_name'=>$identity['full_name'],
+            'debug'=>getenv('SANIE_WEBSITE_DEBUG')==='1',
             'email'=>is_string($user['email']??null)?$user['email']:''],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR);
         $bridgeVersion=hash_file('sha256',__DIR__.'/assets/website-provider.js');
         $txVersion=hash_file('sha256',__DIR__.'/assets/website-transactions.js');

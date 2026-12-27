@@ -188,8 +188,8 @@ class DashboardManager {
             else if (hour < 17) { greeting = 'Good Afternoon'; emoji = '👋'; }
             else { greeting = 'Good Evening'; emoji = '🌙'; }
 
-            const firstName = userNameEl ? userNameEl.textContent.split(' ')[0] : '';
-            if (firstName && firstName !== 'User' && firstName !== 'user@email.com') {
+            const firstName = String(window.SANIE_LOCAL_PROVIDER ? (window.SANIE_LOCAL_PROVIDER.first_name || '') : (userNameEl?.textContent || '')).trim().split(/\s+/)[0];
+            if (firstName && !['user','user@email.com','supabase'].includes(firstName.toLowerCase())) {
                 greetingEl.textContent = `${greeting}, ${firstName} ${emoji}`;
             } else {
                 greetingEl.textContent = `${greeting} ${emoji}`;
