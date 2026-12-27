@@ -261,21 +261,21 @@ try {
     }
     if ($method!=='GET') throw new Failure(405); // Other website mutation endpoints remain blocked.
     if($path==='/sanie/backend/api/settings'){
-        if($_GET)throw new Failure(400);Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        if($_GET)throw new Failure(400);Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();if(session_status()===PHP_SESSION_ACTIVE&&!isset($pilotFixtureTransport))session_write_close();
         require_once __DIR__.'/src/WebsiteSettingsProvider.php';$result=\SanIE\Pilot\WebsiteSettingsProvider::read($transport,$user);
         header('Content-Type: application/json');echo json_encode(['success'=>true,'data'=>$result],JSON_THROW_ON_ERROR);exit;
     }
     if(in_array($path,['/sanie/backend/api/notifications','/sanie/backend/api/notifications/unread-count'],true)){
         require_once __DIR__.'/src/WebsiteNotificationsProvider.php';$provider=\SanIE\Pilot\WebsiteNotificationsProvider::class;
         $countOnly=str_ends_with($path,'/unread-count');if($countOnly&&$_GET)throw new Failure(400);$query=$provider::query($_GET);
-        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();if(session_status()===PHP_SESSION_ACTIVE&&!isset($pilotFixtureTransport))session_write_close();
         $result=$provider::read($transport,$user['id'],$query,$countOnly);
         header('Content-Type: application/json');echo json_encode(['success'=>true,'data'=>$result],JSON_THROW_ON_ERROR);exit;
     }
     if($path==='/sanie/backend/api/recurring-transactions'||preg_match('#^/sanie/backend/api/recurring-transactions/([0-9a-f-]{36})$#D',(string)$path,$recurringDetail)){
         if($_GET)throw new Failure(400);
         if(isset($recurringDetail[1])&&!\SanIE\Pilot\uuid($recurringDetail[1]))throw new Failure(400);
-        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();if(session_status()===PHP_SESSION_ACTIVE&&!isset($pilotFixtureTransport))session_write_close();
         require_once __DIR__.'/src/WebsiteRecurringProvider.php';$result=\SanIE\Pilot\WebsiteRecurringProvider::map((new Reads($transport))->recurring($user['id']));
         if(isset($recurringDetail[1])){$matches=array_values(array_filter($result,fn($r)=>$r['id']===$recurringDetail[1]));if(count($matches)!==1)throw new Failure(404);$result=$matches[0];}
         header('Content-Type: application/json');echo json_encode(['success'=>true,'data'=>$result],JSON_THROW_ON_ERROR);exit;
@@ -290,7 +290,7 @@ try {
         if(isset($query['report_type'])&&$query['report_type']!=='all')throw new Failure(400);
         if(isset($personDetail[1])&&!\SanIE\Pilot\uuid($personDetail[1]))throw new Failure(400);
         if(isset($karobarDetail[1])&&!\SanIE\Pilot\uuid($karobarDetail[1]))throw new Failure(400);
-        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();if(session_status()===PHP_SESSION_ACTIVE&&!isset($pilotFixtureTransport))session_write_close();
         $mapped=$provider::map((new Reads($transport))->karobar($user['id']));
         if(isset($personDetail[1])){
             if(isset($query['person_id'])&&$query['person_id']!==$personDetail[1])throw new Failure(400);
@@ -304,7 +304,7 @@ try {
         ||preg_match('#^/sanie/backend/api/tasks/([0-9a-f-]{36})$#D',(string)$path,$taskDetail)){
         if($_GET)throw new Failure(400);
         if(isset($taskDetail[1])&&!\SanIE\Pilot\uuid($taskDetail[1]))throw new Failure(400);
-        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();if(session_status()===PHP_SESSION_ACTIVE&&!isset($pilotFixtureTransport))session_write_close();
         $deleted=$path==='/sanie/backend/api/tasks/deleted';
         require_once __DIR__.'/src/WebsiteTasksProvider.php';
         $result=\SanIE\Pilot\WebsiteTasksProvider::map((new Reads($transport))->tasks($user['id'],$deleted),$deleted);
@@ -317,7 +317,7 @@ try {
     if($path==='/sanie/backend/api/goals'||preg_match('#^/sanie/backend/api/goals/([0-9a-f-]{36})(/contributions)?$#D',(string)$path,$goalDetail)){
         if($_GET)throw new Failure(400);
         if(isset($goalDetail[1])&&!\SanIE\Pilot\uuid($goalDetail[1]))throw new Failure(400);
-        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();if(session_status()===PHP_SESSION_ACTIVE&&!isset($pilotFixtureTransport))session_write_close();
         require_once __DIR__.'/src/WebsiteGoalsProvider.php';
         $mapped=\SanIE\Pilot\WebsiteGoalsProvider::map((new Reads($transport))->goals($user['id']));$result=$mapped['goals'];
         if(isset($goalDetail[1])){
@@ -329,7 +329,7 @@ try {
     }
     if($path==='/sanie/backend/api/budgets'){
         if(array_diff(array_keys($_GET),['month'])||!is_string($_GET['month']??null))throw new Failure(400);
-        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();if(session_status()===PHP_SESSION_ACTIVE&&!isset($pilotFixtureTransport))session_write_close();
         if(!preg_match('/^[1-9]\d{3}-(0[1-9]|1[0-2])$/D',$_GET['month']))throw new Failure(400);
         $monthStart=$_GET['month'].'-01';$monthEnd=(new DateTimeImmutable($monthStart,new DateTimeZone('Asia/Kathmandu')))->format('Y-m-t');
         $reads=new Reads($transport);$data=$reads->budgets($user['id'],true);$history=$reads->dashboard($user['id'],$monthStart,$monthEnd,true,$data);
@@ -339,7 +339,7 @@ try {
     }
     if($path==='/sanie/backend/api/categories'||$path==='/sanie/backend/api/subcategories'
         ||preg_match('#^/sanie/backend/api/categories/([0-9a-f-]{36})$#D',(string)$path,$categoryDetail)){
-        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();if(session_status()===PHP_SESSION_ACTIVE&&!isset($pilotFixtureTransport))session_write_close();
         $reads=new Reads($transport);$data=$reads->pilot($user['id'],true);$history=$reads->dashboard($user['id'],null,null,true,$data);
         if($data['data_generation']!==$history['data_generation'])throw new Failure(409);
         require_once __DIR__.'/src/WebsiteCategoriesProvider.php';
@@ -357,7 +357,7 @@ try {
     }
     if(preg_match('#^/sanie/backend/api/accounts/([0-9a-f-]{36})/detail$#D',$path,$accountMatch)){
         if($_GET||!\SanIE\Pilot\uuid($accountMatch[1]))throw new Failure(400);
-        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();if(session_status()===PHP_SESSION_ACTIVE&&!isset($pilotFixtureTransport))session_write_close();
         $reads=new Reads($transport);$data=$reads->pilot($user['id']);$history=$reads->dashboard($user['id'],null,null,true,$data);
         if($data['data_generation']!==$history['data_generation'])throw new Failure(409);
         require_once __DIR__.'/src/AccountStatementPdf.php';
@@ -367,14 +367,14 @@ try {
         header('Content-Type: application/json');echo json_encode(['success'=>true,'data'=>$result],JSON_THROW_ON_ERROR);exit;
     }
     if ($path==='/sanie/backend/api/accounts/overview') {
-        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();if(session_status()===PHP_SESSION_ACTIVE&&!isset($pilotFixtureTransport))session_write_close();
         $reads=new Reads($transport);$data=$reads->pilot($user['id']);$history=$reads->dashboard($user['id'],null,null,true,$data);
         if($data['data_generation']!==$history['data_generation'])throw new Failure(409);
         require_once __DIR__.'/src/WebsiteAccountsProvider.php';
         header('Content-Type: application/json');echo json_encode(['success'=>true,'data'=>\SanIE\Pilot\WebsiteAccountsProvider::overview($data['accounts'],$history['transactions'])],JSON_THROW_ON_ERROR);exit;
     }
     if ($path==='/sanie/backend/api/transactions/query' || preg_match('#^/sanie/backend/api/transactions/([0-9a-f-]{36})$#D',(string)$path,$detail)) {
-        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
+        Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();if(session_status()===PHP_SESSION_ACTIVE&&!isset($pilotFixtureTransport))session_write_close();
         $history=(new Reads($transport))->dashboard($user['id'],null,null,true);
         require_once __DIR__.'/src/WebsiteTransactionsProvider.php';
         if(isset($detail[1])){
@@ -400,7 +400,7 @@ try {
         \SanIE\Pilot\Timings::mark('session',$sessionStarted);
         $transport=$pilotFixtureTransport??new HttpTransport($config);
         $authStarted=microtime(true);
-        $user=(new Auth($transport))->user();
+        $user=(new Auth($transport))->user();if(session_status()===PHP_SESSION_ACTIVE&&!isset($pilotFixtureTransport))session_write_close();
         \SanIE\Pilot\Timings::mark('authentication',$authStarted);
         $today=new DateTimeImmutable('now',new DateTimeZone('Asia/Kathmandu'));
         $start=$_GET['start_date']??$today->format('Y-m-01'); $end=$_GET['end_date']??$today->format('Y-m-t');
@@ -431,8 +431,9 @@ try {
         // Do not register a service worker or run legacy offline replay on this provider origin.
         $html=preg_replace('#<script defer src="assets/js/(?:sync-engine|pwa-controller|offline-storage)\.js[^" ]*"></script>#','',$html);
         require_once __DIR__.'/src/ProfileIdentity.php';
+        $csrfToken=$_SESSION['csrf'];if(session_status()===PHP_SESSION_ACTIVE&&!isset($pilotFixtureTransport))session_write_close();
         $identity=\SanIE\Pilot\ProfileIdentity::read($pilotFixtureTransport??new HttpTransport($config),$user);
-        $bootstrap=json_encode(['id'=>$user['id']??null,'csrf'=>$_SESSION['csrf'],'account_metadata_writes_enabled'=>\SanIE\Pilot\AccountManagement::enabled(),'account_capabilities'=>\SanIE\Pilot\AccountManagement::capabilities(),'transaction_capabilities'=>\SanIE\Pilot\TransactionMutations::capabilities(),'karobar_capabilities'=>\SanIE\Pilot\KarobarMutations::capabilities(),'tasks_writes_enabled'=>\SanIE\Pilot\TaskMutations::enabled(),'budget_writes_enabled'=>\SanIE\Pilot\BudgetMutations::enabled(),'notification_read_state_enabled'=>\SanIE\Pilot\NotificationReadState::enabled(),'category_metadata_writes_enabled'=>\SanIE\Pilot\CategoryMutations::enabled(),'category_create_writes_enabled'=>\SanIE\Pilot\CategoryMutations::createEnabled(),'subcategory_create_writes_enabled'=>\SanIE\Pilot\CategoryMutations::subcategoryCreateEnabled(),'profile_writes_enabled'=>\SanIE\Pilot\ProfileWrites::enabled(),
+        $bootstrap=json_encode(['id'=>$user['id']??null,'csrf'=>$csrfToken,'account_metadata_writes_enabled'=>\SanIE\Pilot\AccountManagement::enabled(),'account_capabilities'=>\SanIE\Pilot\AccountManagement::capabilities(),'transaction_capabilities'=>\SanIE\Pilot\TransactionMutations::capabilities(),'karobar_capabilities'=>\SanIE\Pilot\KarobarMutations::capabilities(),'tasks_writes_enabled'=>\SanIE\Pilot\TaskMutations::enabled(),'budget_writes_enabled'=>\SanIE\Pilot\BudgetMutations::enabled(),'notification_read_state_enabled'=>\SanIE\Pilot\NotificationReadState::enabled(),'category_metadata_writes_enabled'=>\SanIE\Pilot\CategoryMutations::enabled(),'category_create_writes_enabled'=>\SanIE\Pilot\CategoryMutations::createEnabled(),'subcategory_create_writes_enabled'=>\SanIE\Pilot\CategoryMutations::subcategoryCreateEnabled(),'profile_writes_enabled'=>\SanIE\Pilot\ProfileWrites::enabled(),
             'first_name'=>$identity['first_name'],'last_name'=>$identity['last_name'],'full_name'=>$identity['full_name'],
             'debug'=>getenv('SANIE_WEBSITE_DEBUG')==='1',
             'email'=>is_string($user['email']??null)?$user['email']:''],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_THROW_ON_ERROR);
