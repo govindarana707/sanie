@@ -330,7 +330,9 @@ try {
     if($path==='/sanie/backend/api/budgets'){
         if(array_diff(array_keys($_GET),['month'])||!is_string($_GET['month']??null))throw new Failure(400);
         Sessions::start($config->origin);$transport=$pilotFixtureTransport??new HttpTransport($config);$user=(new Auth($transport))->user();
-        $reads=new Reads($transport);$data=$reads->budgets($user['id']);$history=$reads->dashboard($user['id'],null,null,true);
+        if(!preg_match('/^[1-9]\d{3}-(0[1-9]|1[0-2])$/D',$_GET['month']))throw new Failure(400);
+        $monthStart=$_GET['month'].'-01';$monthEnd=(new DateTimeImmutable($monthStart,new DateTimeZone('Asia/Kathmandu')))->format('Y-m-t');
+        $reads=new Reads($transport);$data=$reads->budgets($user['id'],true);$history=$reads->dashboard($user['id'],$monthStart,$monthEnd,true,$data);
         if($data['data_generation']!==$history['data_generation'])throw new Failure(409);
         require_once __DIR__.'/src/WebsiteBudgetsProvider.php';
         header('Content-Type: application/json');echo json_encode(['success'=>true,'data'=>(\SanIE\Pilot\WebsiteBudgetsProvider::month($data,$history['transactions'],$_GET['month'])+['data_generation'=>$data['data_generation']])],JSON_THROW_ON_ERROR);exit;

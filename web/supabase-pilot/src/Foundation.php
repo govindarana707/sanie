@@ -549,12 +549,45 @@ final class Reads
         return '/rest/v1/'.$table.'?'.http_build_query($query);
     }
 
-    public function budgets(string $user):array
+    public function budgets(string $user, bool $skipFinalProfileCheck = false):array
     {
-        $data=$this->pilot($user);$data['budgets']=$this->rows('budgets',$user,$_SESSION['auth']['access']);
-        $profile=$this->rows('profiles',$user,$_SESSION['auth']['access']);
-        if(count($profile)!==1||$profile[0]['data_generation']!==$data['data_generation'])throw new Failure(409);
-        return $data;
+        if (!uuid($user) || ($_SESSION['auth']['id'] ?? null) !== $user) throw new Failure(401);
+        $token = $_SESSION['auth']['access'];
+        $profile = $this->rows('profiles', $user, $token);
+        if (count($profile) !== 1 || !is_int($profile[0]['data_generation'] ?? null) || $profile[0]['data_generation'] < 1) throw new Failure();
+        if ($this->transport instanceof BatchTransport) {
+            $paths = [];
+            foreach (['accounts', 'categories', 'subcategories', 'budgets'] as $table) {
+                $paths[] = $this->readPath($table, $user, [], self::FIELDS[$table]);
+            }
+            $pages = $this->transport->readMany($paths, $token);
+            if (count($pages) !== 4) throw new Failure();
+            $this->prefetched = array_combine($paths, $pages);
+        }
+        $accounts = $this->rows('accounts', $user, $token);
+        $categories = $this->rows('categories', $user, $token);
+        $subcategories = $this->rows('subcategories', $user, $token);
+        $budgets = $this->rows('budgets', $user, $token);
+        foreach ($accounts as &$account) {
+            foreach (['balance', 'opening_balance'] as $field) {
+                $value = $account[$field] ?? null;
+                if (!is_string($value) || !preg_match('/^-?\d{1,13}(?:\.\d{1,2})?$/D', $value)) throw new Failure();
+                $account[$field] = bcadd($value, '0', 2);
+            }
+        }
+        unset($account);
+        $parents = array_column($categories, null, 'id');
+        foreach ($subcategories as $row) {
+            if (!isset($parents[$row['category_id'] ?? ''])) throw new Failure();
+        }
+        if (!$skipFinalProfileCheck) {
+            $after = $this->rows('profiles', $user, $token);
+            if (count($after) !== 1 || $after[0]['data_generation'] !== $profile[0]['data_generation']) throw new Failure(409);
+        }
+        return ['user_id' => $user, 'data_generation' => $profile[0]['data_generation'],
+            'accounts' => $accounts, 'categories' => $categories, 'subcategories' => $subcategories,
+            'budgets' => $budgets,
+            'comparison' => 'Canonical server reads only. Mobile-device convergence remains a manual check; no MySQL comparison.'];
     }
 
     public function recurring(string $user):array
