@@ -14,7 +14,7 @@ final class WebsiteBudgetsProvider
         $start=$month.'-01';$end=(new \DateTimeImmutable($start,new \DateTimeZone('Asia/Kathmandu')))->format('Y-m-t');
         $cats=array_column($data['categories'],null,'id');$subs=array_column($data['subcategories'],null,'id');$accounts=array_column($data['accounts'],null,'id');$budgets=[];$catalog=[];
         foreach($data['budgets'] as$b){
-            if(!is_bool($b['is_active'])||!is_string($b['amount'])||!preg_match('/^\d{1,13}(?:\.\d{1,2})?$/D',$b['amount'])||bccomp($b['amount'],'0',2)<=0
+            if(!is_bool($b['is_active'])||!is_string($b['amount'])||!preg_match('/^\d{1,13}(?:\.\d{1,2})?$/D',$b['amount'])||bccomp($b['amount'],'0',2)<0
                 ||!in_array($b['period'],['daily','weekly','monthly','yearly'],true)||!is_string($b['created_at'])||strtotime($b['created_at'])===false
                 ||!is_numeric($b['alert_threshold'])||$b['alert_threshold']<0||$b['alert_threshold']>100)throw new Failure();
             $b['start_date']=self::date($b['start_date']);$b['end_date']=self::date($b['end_date']);if($b['end_date']<$b['start_date'])throw new Failure();
@@ -39,7 +39,7 @@ final class WebsiteBudgetsProvider
             }
             if($matched){$unique=bcadd($unique,$t['amount'],2);$count++;}
         }
-        $progress=[];foreach($budgets as$b){$allocated=bcadd($allocated,$b['amount'],2);$value=$spent[$b['id']];$progress[]=['budget_id'=>$b['id'],'budget_amount'=>$b['amount'],'spent'=>$value,'remaining'=>bcsub($b['amount'],$value,2),'percentage'=>bcdiv(bcmul($value,'100',4),$b['amount'],2),'is_over_budget'=>bccomp($value,$b['amount'],2)>0];}
+        $progress=[];foreach($budgets as$b){$allocated=bcadd($allocated,$b['amount'],2);$value=$spent[$b['id']];$pct=bccomp($b['amount'],'0',2)===0?(bccomp($value,'0',2)>0?'100.00':'0.00'):bcdiv(bcmul($value,'100',4),$b['amount'],2);$progress[]=['budget_id'=>$b['id'],'budget_amount'=>$b['amount'],'spent'=>$value,'remaining'=>bcsub($b['amount'],$value,2),'percentage'=>$pct,'is_over_budget'=>bccomp($value,$b['amount'],2)>0];}
         return ['catalog'=>$catalog,'budgets'=>$budgets,'progress'=>$progress,'summary'=>['allocated_budget'=>$allocated,'unique_spent'=>$unique,'remaining'=>bcsub($allocated,$unique,2),'budget_count'=>count($budgets),'transaction_count'=>$count],'start_date'=>$start,'end_date'=>$end];
     }
 }

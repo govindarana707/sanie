@@ -19,7 +19,7 @@ final class BudgetMutations {
         if($action==='archive')return $in;
         if(!is_string($in['name'])||strlen(trim($in['name']))<1||mb_strlen(trim($in['name']))>100)throw new Failure(400);
         $in['name']=trim($in['name']);
-        if(!is_string($in['amount'])||!preg_match('/^\d{1,13}(?:\.\d{1,2})?$/D',$in['amount'])||bccomp($in['amount'],'0',2)<=0)throw new Failure(400);
+        if(!is_string($in['amount'])||!preg_match('/^\d{1,13}(?:\.\d{1,2})?$/D',$in['amount'])||bccomp($in['amount'],'0',2)<0)throw new Failure(400);
         $in['amount']=bcadd($in['amount'],'0',2);
         if(!in_array($in['period'],['daily','weekly','monthly','yearly'],true))throw new Failure(400);
         foreach(['start_date','end_date'] as $key){

@@ -20,7 +20,8 @@ $fake=new class($user) implements BudgetMutationTransport {
 };
 putenv('SANIE_BUDGET_WRITES=0');denied(fn()=>B::change($fake,$user,$input),405);check($fake->writes===0);
 putenv('SANIE_BUDGET_WRITES=1');$valid=B::input($input);check($valid['amount']==='9999999999999.99');check($valid['name']==='Fixture');
-foreach([['amount'=>1.01],['amount'=>'0.00'],['amount'=>'1.001'],['amount'=>'1e3'],['end_date'=>'2028-02-30'],['end_date'=>'2028-01-31'],['period'=>'quarterly'],['alert_threshold'=>101],['subcategory_id'=>$id],['id'=>'1'],['data_generation'=>0],['unexpected'=>true]] as $patch)denied(fn()=>B::input(array_replace($input,$patch)),400);
+check(B::input(array_replace($input,['amount'=>'0.00']))['amount']==='0.00');
+foreach([['amount'=>1.01],['amount'=>'-1.00'],['amount'=>'1.001'],['amount'=>'1e3'],['end_date'=>'2028-02-30'],['end_date'=>'2028-01-31'],['period'=>'quarterly'],['alert_threshold'=>101],['subcategory_id'=>$id],['id'=>'1'],['data_generation'=>0],['unexpected'=>true]] as $patch)denied(fn()=>B::input(array_replace($input,$patch)),400);
 denied(fn()=>B::change($fake,'22222222-2222-4222-8222-222222222222',$input),401);
 denied(fn()=>Sessions::csrf('bad','http://localhost','http://localhost'),419);
 denied(fn()=>Sessions::csrf(str_repeat('a',64),'http://foreign.test','http://localhost'),419);

@@ -91,7 +91,7 @@ final class BudgetExcel
             ['Period End', $end],
             ['Currency', self::CURRENCY],
             ['Template Version', self::TEMPLATE_VERSION],
-            ['Instructions', 'Enter positive NPR amounts in the Allocations sheet. Leave Budget Amount blank to skip or preserve an existing allocation. Do not modify hidden ID columns.'],
+            ['Instructions', 'Enter 0 or positive NPR amounts in the Allocations sheet. Leave Budget Amount blank to skip or preserve an existing allocation. Do not modify hidden ID columns.'],
         ];
         $r = 2;
         foreach ($infoRows as [$label, $val]) {
@@ -397,8 +397,8 @@ final class BudgetExcel
                     continue;
                 }
                 $normalizedAmount = bcadd($cleanAmount, '0', 2);
-                if (bccomp($normalizedAmount, '0', 2) <= 0) {
-                    $entry['reason'] = 'Zero amount is not supported (minimum 0.01 NPR); leave blank to skip/preserve.';
+                if (bccomp($normalizedAmount, '0', 2) < 0) {
+                    $entry['reason'] = 'Amount cannot be negative.';
                     $summary['invalid']++;
                     $rows[] = $entry;
                     continue;
@@ -512,7 +512,7 @@ final class BudgetExcel
                 throw new Failure(400, 'VALIDATION_ERROR');
             }
             $amount = $item['amount'] ?? null;
-            if (!is_string($amount) || !preg_match('/^\d{1,13}(?:\.\d{1,2})?$/D', $amount) || bccomp($amount, '0', 2) <= 0) {
+            if (!is_string($amount) || !preg_match('/^\d{1,13}(?:\.\d{1,2})?$/D', $amount) || bccomp($amount, '0', 2) < 0) {
                 throw new Failure(400, 'VALIDATION_ERROR');
             }
             $threshold = $item['alert_threshold'] ?? 80;

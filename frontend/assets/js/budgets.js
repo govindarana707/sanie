@@ -177,7 +177,8 @@ class BudgetsManager {
 
     _updateProgressCard(card, progress) {
         if(window.SanIELocalWebsite?.updateBudgetProgress)return window.SanIELocalWebsite.updateBudgetProgress(card,progress);
-        const percentage = Math.min(100, progress.percentage);
+        const rawPct = Number(progress.percentage);
+        const percentage = Number.isFinite(rawPct) ? Math.min(100, Math.max(0, rawPct)) : 0;
         let progressClass = '';
         if (percentage >= 90) progressClass = 'danger';
         else if (percentage >= 70) progressClass = 'warning';

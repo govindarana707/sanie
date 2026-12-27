@@ -12,4 +12,7 @@ $huge=$data;$huge['budgets']=[array_replace($b,['amount'=>'9999999999999.99'])];
 foreach(['2026-13','2026-2','0000-01']as$m){try{P::month($data,[],$m);throw new RuntimeException('Bad month');}catch(Failure $e){ck($e->status===400);}}
 $bad=$data;$bad['accounts'][0]['currency']='USD';try{P::month($bad,[$t],'2026-10');throw new RuntimeException('Currency relabelled');}catch(Failure $e){ck($e->status===405);}
 $bad=$data;$bad['budgets'][0]['subcategory_id']='s';try{P::month($bad,[],'2026-10');throw new RuntimeException('Invalid scope accepted');}catch(Failure){$n++;}
-echo "$n budget period, scope, precision, overlap, inactive, exceeded and currency checks passed.\n";
+$zero=$data;$zero['budgets']=[array_replace($b,['id'=>'z','amount'=>'0.00'])];
+$zr0=P::month($zero,[],'2026-10');ck($zr0['summary']['budget_count']===1&&$zr0['progress'][0]['percentage']==='0.00'&&$zr0['progress'][0]['is_over_budget']===false&&$zr0['progress'][0]['remaining']==='0.00');
+$zr1=P::month($zero,[$t],'2026-10');ck($zr1['progress'][0]['percentage']==='100.00'&&$zr1['progress'][0]['is_over_budget']===true&&$zr1['progress'][0]['remaining']==='-20.00');
+echo "$n budget period, scope, precision, overlap, inactive, exceeded, zero-budget and currency checks passed.\n";

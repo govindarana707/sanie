@@ -94,15 +94,26 @@ $ok($preview['summary'] === ['new' => 1, 'updated' => 1, 'unchanged' => 1, 'skip
 $ok($preview['can_commit'] === true && $preview['has_invalid'] === false, 'Valid batch can commit');
 $ok(count($preview['items']) === 2, 'Two mutation items prepared');
 
-// 3. Blank amount skipped, zero amount invalid (rejects batch)
-$alloc->setCellValue('D2', ''); // Food blank => skipped
-$alloc->setCellValue('D4', 0);  // Travel zero => invalid
+// 3. Blank amount skipped, zero amount allowed as intentional new allocation
+$alloc->setCellValue('D2', ''); // Food blank => skipped (preserves existing)
+$alloc->setCellValue('D4', 0);  // Travel zero => valid new zero allocation
+$writer = new Xlsx($book);
+$writer->save($tmp);
+$zeroPreview = BudgetExcel::parseAndPreview((string)file_get_contents($tmp), $data);
+$ok($zeroPreview['summary']['skipped'] === 1, 'Blank amount skipped');
+$ok($zeroPreview['summary']['new'] === 1, 'Zero amount marked as new');
+$ok($zeroPreview['summary']['invalid'] === 0, 'Zero amount is not invalid');
+$ok($zeroPreview['has_invalid'] === false && $zeroPreview['can_commit'] === true, 'Zero batch can commit');
+$zeroTravel = array_values(array_filter($zeroPreview['items'], static fn($i) => $i['category_id'] === $catTravel))[0] ?? null;
+$ok($zeroTravel !== null && $zeroTravel['amount'] === '0.00', 'Zero amount normalized to 0.00');
+
+// 3b. Negative amount invalid (rejects entire batch)
+$alloc->setCellValue('D4', -50);
 $writer = new Xlsx($book);
 $writer->save($tmp);
 $badPreview = BudgetExcel::parseAndPreview((string)file_get_contents($tmp), $data);
-$ok($badPreview['summary']['skipped'] === 1, 'Blank amount skipped');
-$ok($badPreview['summary']['invalid'] === 1, 'Zero amount marked invalid');
-$ok($badPreview['has_invalid'] === true && $badPreview['can_commit'] === false && $badPreview['items'] === [], 'Invalid row rejects entire batch');
+$ok($badPreview['summary']['invalid'] === 1, 'Negative amount marked invalid');
+$ok($badPreview['has_invalid'] === true && $badPreview['can_commit'] === false && $badPreview['items'] === [], 'Negative row rejects entire batch');
 
 // 4. Reject non-xlsx
 $rejected = false;
