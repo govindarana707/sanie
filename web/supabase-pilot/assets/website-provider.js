@@ -5,6 +5,10 @@
     const state = window.SANIE_LOCAL_PROVIDER;
     // Only concurrent reads are shared. Completed financial payloads are never cached.
     const pendingReads = new Map();
+    // Short-lived cache strictly for category/subcategory reference lists; invalidated on mutations.
+    const referenceCache = new Map();
+    const REF_CACHE_TTL_MS = 60000;
+    const isRefEndpoint = ep => /^\/(?:categories|subcategories)(?:\?|$)/.test(ep);
     const text = (id,value) => { const el=document.getElementById(id); if(el) el.textContent=value; };
     const amount = (value,currency='NPR') => {
         if (!/^-?\d+\.\d{2}$/.test(value)) throw new Error('Invalid canonical amount');
@@ -63,7 +67,7 @@
             if(response.ok&&(result.success!==true||result.data?.id!==input.id||!Number.isInteger(result.data?.version)||typeof result.data?.replayed!=='boolean'))throw Object.assign(new Error('Category outcome unknown.'),{status:503,code:'UNKNOWN_OUTCOME'});
             if(!response.ok)throw Object.assign(new Error('Category change was not confirmed.'),{status:response.status,code:result.code});
             return result;
-            } finally {for(const key of pendingReads.keys())if(/^\/(?:categories|subcategories)(?:[/?]|$)/.test(key))pendingReads.delete(key);}
+            } finally {referenceCache.clear();for(const key of pendingReads.keys())if(/^\/(?:categories|subcategories)(?:[/?]|$)/.test(key))pendingReads.delete(key);}
         },
         async categoryRecovery(operation='inspect',input=null) {
             if(operation!=='inspect'&&!(this.categoryMetadataWritesEnabled||this.categoryCreateWritesEnabled||this.subcategoryCreateWritesEnabled))throw new APIError('Category changes are disabled.',{status:405});
@@ -72,7 +76,7 @@
             try{response=await fetch('/sanie/backend/api/categories/recovery',{method:operation==='inspect'?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},...(operation==='inspect'?{}:{body:JSON.stringify(body)})});result=await response.json();}
             catch{throw Object.assign(new Error('Recovery outcome unknown. Read the saved request before continuing.'),{status:503,code:'UNKNOWN_OUTCOME'});}
             if(!response.ok||result.success!==true)throw Object.assign(new Error('Category recovery unavailable.'),{status:response.status,code:result.code});
-            if(operation==='replay')for(const key of pendingReads.keys())if(/^\/(?:categories|subcategories)(?:[/?]|$)/.test(key))pendingReads.delete(key);
+            if(operation==='replay'){referenceCache.clear();for(const key of pendingReads.keys())if(/^\/(?:categories|subcategories)(?:[/?]|$)/.test(key))pendingReads.delete(key);}
             return result;
         },
         async notificationReadState(id,isRead,version) {
@@ -155,13 +159,15 @@
         async logout() {
             const response=await fetch('/sanie/backend/api/auth/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf:state.csrf})});
             if(!response.ok) { status('Logout failed. Retry logout.');return; }
-            this.authenticated=false;pendingReads.clear();location.replace('/sanie/');
+            this.authenticated=false;pendingReads.clear();referenceCache.clear();location.replace('/sanie/');
         },
         async request(endpoint,options={}) {
             if ((options.method||'GET')!=='GET' || !/^(?:\/settings$|\/notifications(?:$|\?[^#]*$|\/unread-count$)|\/recurring-transactions(?:$|\/[0-9a-f-]{36}$)|\/karobar(?:$|\?(?:[^#]*)$|\/(?:dashboard|reports|snapshot)(?:\?(?:[^#]*)|)$|\/[0-9a-f-]{36}$)|\/people(?:$|\?(?:[^#]*)$|\/[0-9a-f-]{36}(?:\/ledger)?(?:\?(?:[^#]*)|)$)|\/tasks(?:$|\/deleted$|\/[0-9a-f-]{36}$)|\/goals(?:$|\/[0-9a-f-]{36}(?:\/contributions)?$)|\/budgets(?:\?|$)|\/categories(?:\?|$)|\/categories\/[0-9a-f-]{36}$|\/subcategories(?:\?|$)|\/accounts\/overview(?:\?|$)|\/dashboard(?:\?|$)|\/transactions\/recovery$|\/transactions\/query(?:\?|$)|\/transactions\/[0-9a-f-]{36}$)/.test(endpoint))
                 throw new APIError('Unsupported in local read-only Supabase mode.',{status:405,code:'READ_ONLY'});
             // Budgets retains its separate migration's existing request lifecycle.
             const scoped=!endpoint.startsWith('/budgets');
+            const cacheable=isRefEndpoint(endpoint);
+            if(cacheable){const hit=referenceCache.get(endpoint);if(hit&&Date.now()-hit.ts<REF_CACHE_TTL_MS)return structuredClone(hit.data);if(hit)referenceCache.delete(endpoint);}
             const signal=options.signal||(scoped?window.appRouter?._routeController?.signal:undefined);
             if(signal?.aborted)throw new DOMException('Route ended','AbortError');
             let entry=scoped?pendingReads.get(endpoint):null;
@@ -170,7 +176,9 @@
                 entry.promise=(async()=>{
                     const response=await fetch('/sanie/backend/api'+endpoint,{credentials:'same-origin',cache:'no-store',signal});
                     if(!response.ok) throw new APIError(response.status===401?'Session expired. Reload the existing website to sign in.':'Supabase reads unavailable.',{status:response.status});
-                    return response.json();
+                    const payload=await response.json();
+                    if(cacheable&&payload?.success===true)referenceCache.set(endpoint,{ts:Date.now(),data:payload});
+                    return payload;
                 })().finally(()=>{if(pendingReads.get(endpoint)===entry)pendingReads.delete(endpoint);});
                 if(scoped)pendingReads.set(endpoint,entry);
             }
@@ -180,6 +188,7 @@
         financialDataChanged() {
             // A read started before the commit must never be shared by a refresh.
             pendingReads.clear();
+            referenceCache.clear();
             const manager=window.dashboardManager;
             if(manager){manager._supabaseDashboardController?.abort();manager._supabaseDashboardEpoch=(manager._supabaseDashboardEpoch||0)+1;manager._isLoading=false;}
             document.dispatchEvent(new CustomEvent('app:data-changed',{detail:{source:'supabase-transactions'}}));
