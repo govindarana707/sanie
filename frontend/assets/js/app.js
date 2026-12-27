@@ -315,13 +315,135 @@ class App {
         const quickAddBtn = document.getElementById('quick-add-btn');
         if (!quickAddBtn) return;
 
-        quickAddBtn.addEventListener('click', () => {
-            const mgr = window.transactionsManager || transactionsManager;
-            if (mgr && typeof mgr.showAddTransactionModal === 'function') {
-                mgr.showAddTransactionModal();
-            } else {
-                console.warn('[QuickAdd] transactionsManager not available');
+        // The localhost website is Supabase-only.  This menu intentionally
+        // exposes only the existing, capability-gated canonical write flows.
+        // It must never revive the legacy Ajax/PHP mutations as a fallback.
+        let menu = null;
+        let restoreFocusTo = null;
+        const provider = () => window.SANIE_LOCAL_PROVIDER || null;
+        const authenticated = () => Boolean(window.SanIELocalWebsite && provider()?.id);
+        const actionState = () => {
+            const config = provider();
+            const tx = config?.transaction_capabilities || {};
+            const signedIn = authenticated();
+            const unavailable = reason => ({ available: false, reason: signedIn ? reason : 'Sign in to use Quick Add.' });
+            if (!signedIn) {
+                return {
+                    expense: unavailable(''), income: unavailable(''), transfer: unavailable(''),
+                    task: unavailable(''), budget: unavailable(''), savings: unavailable('')
+                };
             }
+            return {
+                expense: tx.create === true ? { available: true } : unavailable('Expense creation is awaiting hosted verification.'),
+                income: tx.create === true ? { available: true } : unavailable('Income creation is awaiting hosted verification.'),
+                transfer: tx.transfer === true ? { available: true } : unavailable('Transfers are disabled because SANIE_TRANSFER_CREATE_WRITES is not enabled for this Supabase session.'),
+                task: config?.tasks_writes_enabled === true ? { available: true } : unavailable('Task creation is not enabled for this session.'),
+                budget: config?.budget_writes_enabled === true ? { available: true } : unavailable('Budget creation is awaiting hosted verification.'),
+                savings: unavailable('Savings-account creation has no enabled Supabase write flow yet.')
+            };
+        };
+        const actions = [
+            ['expense', 'Add Expense', 'bi-arrow-down-circle', 'expense'],
+            ['income', 'Add Income', 'bi-arrow-up-circle', 'income'],
+            ['transfer', 'Transfer Money', 'bi-arrow-left-right', 'transfer'],
+            ['task', 'Add Task', 'bi-check2-square', 'task'],
+            ['budget', 'Add Budget', 'bi-pie-chart', 'budget'],
+            ['savings', 'Add Savings', 'bi-piggy-bank', 'savings']
+        ];
+        const close = ({ restore = true } = {}) => {
+            if (!menu) return;
+            menu.hidden = true;
+            quickAddBtn.setAttribute('aria-expanded', 'false');
+            if (restore) restoreFocusTo?.focus?.();
+        };
+        const focusFirstFormField = () => window.setTimeout(() => {
+            const field = document.querySelector('#appModal input:not([type="hidden"]):not([disabled]), #appModal select:not([disabled]), #appModal textarea:not([disabled])');
+            field?.focus();
+        }, 0);
+        const openFlow = async action => {
+            close({ restore: false });
+            try {
+                if (action === 'expense' || action === 'income' || action === 'transfer') {
+                    await window.appRouter?.navigate?.('transactions');
+                    const manager = window.transactionsManager;
+                    if (!manager || typeof manager._openForm !== 'function') throw new Error('The canonical transaction form is unavailable.');
+                    if (!manager._supabaseTransactionOptions && typeof manager.loadTransactions === 'function') await manager.loadTransactions(1);
+                    await manager._openForm(null, action);
+                    focusFirstFormField();
+                    return;
+                }
+                if (action === 'task') {
+                    await window.appRouter?.navigate?.('tasks');
+                    if (typeof window.tasksManager?.openEditor !== 'function') throw new Error('The canonical task form is unavailable.');
+                    window.tasksManager.openEditor();
+                    focusFirstFormField();
+                    return;
+                }
+                if (action === 'budget') {
+                    await window.appRouter?.navigate?.('budgets');
+                    if (typeof window.budgetsManager?.showAddBudgetModal !== 'function') throw new Error('The canonical budget form is unavailable.');
+                    if (!window.budgetsManager._supabaseBudgetData && typeof window.budgetsManager.loadBudgets === 'function') await window.budgetsManager.loadBudgets();
+                    window.budgetsManager.showAddBudgetModal();
+                    focusFirstFormField();
+                }
+            } catch (error) {
+                const message = error?.message || 'Quick Add could not open this form. Please try again.';
+                if (window.NotificationService?.error) window.NotificationService.error(message);
+                else console.error('[QuickAdd]', error);
+            }
+        };
+        const render = () => {
+            const states = actionState();
+            menu.innerHTML = `<div class="quick-add-menu-title">Quick Add</div>${actions.map(([id, label, icon]) => {
+                const state = states[id];
+                return `<button type="button" class="quick-add-option" role="menuitem" data-quick-add-action="${id}" ${state.available ? '' : 'disabled aria-disabled="true"'} title="${state.available ? label : state.reason}"><i class="bi ${icon}" aria-hidden="true"></i><span>${label}</span>${state.available ? '' : '<i class="bi bi-lock-fill quick-add-lock" aria-hidden="true"></i>'}</button>`;
+            }).join('')}<p class="quick-add-status" role="status" aria-live="polite"></p>`;
+            menu.querySelectorAll('[data-quick-add-action]').forEach(button => {
+                button.addEventListener('click', () => {
+                    if (button.disabled || !actionState()[button.dataset.quickAddAction]?.available) return;
+                    return openFlow(button.dataset.quickAddAction);
+                });
+            });
+        };
+        menu = document.createElement('div');
+        menu.id = 'quick-add-menu';
+        menu.className = 'quick-add-menu';
+        menu.hidden = true;
+        menu.setAttribute('role', 'menu');
+        menu.setAttribute('aria-label', 'Quick Add actions');
+        document.body.appendChild(menu);
+        quickAddBtn.setAttribute('aria-haspopup', 'menu');
+        quickAddBtn.setAttribute('aria-expanded', 'false');
+        quickAddBtn.setAttribute('aria-controls', menu.id);
+        quickAddBtn.setAttribute('aria-label', 'Quick Add');
+        const open = () => {
+            restoreFocusTo = document.activeElement;
+            render();
+            menu.hidden = false;
+            quickAddBtn.setAttribute('aria-expanded', 'true');
+            menu.querySelector('.quick-add-option:not([disabled])')?.focus();
+        };
+        quickAddBtn.addEventListener('click', () => menu.hidden ? open() : close());
+        document.addEventListener('pointerdown', event => {
+            if (!menu.hidden && !menu.contains(event.target) && event.target !== quickAddBtn && !quickAddBtn.contains(event.target)) close({ restore: false });
+        });
+        document.addEventListener('keydown', event => {
+            const target = event.target;
+            const editing = target?.matches?.('input, textarea, select, [contenteditable="true"]');
+            if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === 'n' && !editing) {
+                event.preventDefault();
+                menu.hidden ? open() : close();
+                return;
+            }
+            if (menu.hidden) return;
+            if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+            if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+            const items = [...menu.querySelectorAll('.quick-add-option:not([disabled])')];
+            if (!items.length) return;
+            event.preventDefault();
+            const index = items.indexOf(document.activeElement);
+            const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+            items[next].focus();
         });
     }
 

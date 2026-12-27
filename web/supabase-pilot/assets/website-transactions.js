@@ -203,7 +203,7 @@
  };
  document.addEventListener('DOMContentLoaded',()=>{
   const proto=TransactionsManager.prototype;
-  proto._openForm=async function(id){
+  proto._openForm=async function(id,initialType='expense'){
    if(!id&&!caps().create&&!caps().transfer)return NotificationService.info('Transaction writes are unavailable pending hosted verification.');
    const o=this._supabaseTransactionOptions;if(!o)return NotificationService.error('Refresh transactions before making a change.');
    const row=id?this.transactions.find(r=>r.id===id):null;if(row?.type==='transfer')return this._openTransferCorrection(id,'transfer_update');if(id&&(!caps().update||!row?.ordinary_editable))return NotificationService.error('This transaction cannot be edited here.');
@@ -213,7 +213,7 @@
    const field=(key,label,type,value)=>`<div class="col-sm-6"><label class="form-label" for="canonical-transaction-${key}">${label}</label><input class="form-control" id="canonical-transaction-${key}" name="${key}" type="${type}" value="${escape(value)}" ${key==='amount'||key==='fee'?'inputmode="decimal"':''} ${key==='description'?'maxlength="255"':''}></div>`;
    const select=(key,label,options)=>`<div class="col-sm-6"><label class="form-label" for="canonical-transaction-${key}">${label}</label><select class="form-select" id="canonical-transaction-${key}" name="${key}">${options}</select></div>`;
    const today=DateUtils.getKathmanduDateString(),methods=[...new Set(['cash','bank_transfer','card','mobile_payment','other',...(row?.payment_method?[row.payment_method]:[])])];let intent=null,busy=false;
-   const body='<form id="canonical-transaction-form"><div class="row g-3">'+select('type','Type',row?option(row.type,row.type,row.type):[['income','Income'],['expense','Expense'],['transfer','Transfer']].filter(([t])=>caps()[t==='transfer'?'transfer':'create']).map(([t,l])=>option(t,l,'expense')).join(''))+
+   const body='<form id="canonical-transaction-form"><div class="row g-3">'+select('type','Type',row?option(row.type,row.type,row.type):[['income','Income'],['expense','Expense'],['transfer','Transfer']].filter(([t])=>caps()[t==='transfer'?'transfer':'create']).map(([t,l])=>option(t,l,initialType)).join(''))+
     field('amount','Amount (Rs)','text',row?.amount||'')+field('date','Date','date',row?.date||today)+field('description','Description','text',row?.description||'')+
     '<div id="canonical-ordinary-fields" class="row g-3 m-0">'+select('account_id','Account',accounts.map(r=>option(r.id,r.name,row?.account_id)).join(''))+select('category_id','Category','')+select('subcategory_id','Subcategory','')+select('payment_method','Payment method',methods.map(v=>option(v,v.replaceAll('_',' '),row?.payment_method||'cash')).join(''))+'</div>'+
     '<div id="canonical-transfer-fields" class="row g-3 m-0">'+select('from_account_id','From account',accounts.map(r=>option(r.id,r.name,'')).join(''))+select('to_account_id','To account',accounts.map(r=>option(r.id,r.name,'')).join(''))+field('fee','Transfer fee (Rs)','text','0.00')+select('fee_category_id','Fee category',option('','No fee','')+cats.filter(r=>r.category_type==='expense').map(r=>option(r.id,r.name,'')).join(''))+'<p class="form-text mb-0" role="status" id="canonical-transfer-balance"></p></div></div><p class="text-danger mt-3" role="alert" id="canonical-transaction-error"></p></form>';
