@@ -29,8 +29,9 @@ RewriteRule "(^|/)(?:\.git|\.agents|tests?|docs?|backups?|storage|diagnostics|fi
     Header set Content-Type "application/javascript"
 </Files>
 
-# Income/Expense creation uses the authenticated mobile-compatible RPC contract.
+# Income/Expense and transfer creation use the authenticated mobile-compatible RPCs.
 # Keep this override scoped to the existing loopback-only Supabase website.
 <If "%{HTTP_HOST} == 'localhost' && (%{REMOTE_ADDR} == '127.0.0.1' || %{REMOTE_ADDR} == '::1')">
     SetEnv SANIE_TRANSACTION_CREATE_WRITES 1
+    SetEnv SANIE_TRANSFER_CREATE_WRITES 1
 </If>

@@ -252,7 +252,7 @@
                     ChartService.updateOptions('#incomeExpenseChart',{tooltip:{y:{formatter:(_value,{seriesIndex,dataPointIndex})=>amount(data.monthly_data[dataPointIndex][seriesIndex===0?'income':'expense'])}}});
                     ChartService.updateOptions('#categoryChart',{tooltip:{y:{formatter:(_value,{seriesIndex,dataPointIndex})=>amount(data.expense_breakdown[dataPointIndex>=0?dataPointIndex:seriesIndex].total_amount)}}});
                 } else chartState('error');
-                status('Local Supabase provider · '+(state.transaction_capabilities?.create===true?'Income/Expense creation enabled':'Read-only')+' · Unmapped metrics unavailable · No MySQL fallback'
+                status('Local Supabase provider · '+(state.transaction_capabilities?.create===true?(state.transaction_capabilities?.transfer===true?'Income/Expense and transfer creation enabled':'Income/Expense creation enabled'):'Read-only')+' · Unmapped metrics unavailable · No MySQL fallback'
                     +(data.uncategorized_expense!=='0.00'?` · Category chart excludes uncategorized expenses: ${amount(data.uncategorized_expense)}`:''));
                 manager._hasRendered=true; readOnly();
             } catch(error) {
